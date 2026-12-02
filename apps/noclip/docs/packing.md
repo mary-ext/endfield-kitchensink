@@ -60,6 +60,14 @@ requirements by `&`, each `control=values` (or `always` when ungated). `static` 
 [streaming layer](../../../docs/game-data/world.md#streaming-layers), and rect/water decals show
 their material. summaries and limit notices go to stderr so `--json` emits one JSON array.
 
+## photography filters
+
+`pnpm noclip filters` exports the install's snapshot looks to
+`apps/noclip/viewer/public/photo-filters.local.json`. pass `--config` to select an install or
+`--output` to choose another destination. the library includes authored grading, LUTs, bloom and
+vignette overrides, supported billboard emitters, and notes about unsupported effects. it can be
+reused across scene packages.
+
 ## pack
 
 one package holds one streaming scene

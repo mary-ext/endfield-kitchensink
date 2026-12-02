@@ -18,6 +18,34 @@ export const tonemapLayout = tgpu.bindGroupLayout({
 	bilinear: { sampler: 'filtering' },
 });
 
+/** the default pipeline has no photography resources; specialize it only for a selected strip. */
+export const photoGrade = tgpu.slot<(color: d.v3f) => d.v3f>((color) => {
+	'use gpu';
+	return d.vec3f(color);
+});
+
+/** display-space lookup and blend weight for the photography pipeline */
+export const photoLutLayout = tgpu.bindGroupLayout({
+	strip: { texture: d.texture2d(d.f32) },
+	weight: { uniform: d.f32 },
+});
+
+/** interpolate adjacent blue slices of the authored horizontal LUT strip */
+export const applyPhotoLut = tgpu.fn(
+	[d.vec3f],
+	d.vec3f,
+)((color) => {
+	'use gpu';
+	const size = d.f32(std.textureDimensions(photoLutLayout.$.strip, 0).y);
+	const c = std.mul(std.clamp(color, d.vec3f(0), d.vec3f(1)), size - 1);
+	const slice = std.floor(c.b);
+	const uv = std.div(std.add(c.rg, d.vec2f(0.5 + slice * size, 0.5)), d.vec2f(size * size, size));
+	const next = std.add(uv, d.vec2f(std.select(1 / size, 0, slice >= size - 1), 0));
+	const a = std.textureSampleLevel(photoLutLayout.$.strip, tonemapLayout.$.bilinear, uv, 0).rgb;
+	const b = std.textureSampleLevel(photoLutLayout.$.strip, tonemapLayout.$.bilinear, next, 0).rgb;
+	return std.mix(color, std.mix(a, b, std.fract(c.b)), photoLutLayout.$.weight);
+});
+
 /** group 1 bind group layout for baking the 32^3 LogC grading + tonemapping 3D LUT */
 export const tonemapLutLayout = tgpu.bindGroupLayout({
 	lut: { storageTexture: d.textureStorage3d('rgba16float', 'write-only') },
@@ -358,7 +386,10 @@ export const fsTonemap = tgpu.fragmentFn({
 		const lutOffset = 0.5 / TONEMAP_LUT_SIZE;
 		const uvw = std.add(std.mul(linearToLogC(clamped), lutScale), d.vec3f(lutOffset));
 		const encoded = std.textureSampleLevel(tonemapLayout.$.lut, tonemapLayout.$.bilinear, uvw, 0).rgb;
-		return d.vec4f(std.add(encoded, d.vec3f(noise)), 1);
+		return d.vec4f(std.add(photoGrade.$(encoded), d.vec3f(noise)), 1);
 	}
-	return d.vec4f(std.add(srgbEncode(std.clamp(color, d.vec3f(0), d.vec3f(1))), d.vec3f(noise)), 1);
+	return d.vec4f(
+		std.add(photoGrade.$(srgbEncode(std.clamp(color, d.vec3f(0), d.vec3f(1)))), d.vec3f(noise)),
+		1,
+	);
 });

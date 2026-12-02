@@ -44,6 +44,7 @@ import { type EmissionStream, emissionStream } from './emission-rate.ts';
 import { type ForceRandoms, type PreparedField, applyForces, prepareField } from './forces.ts';
 import { type PreparedMeshShape, prepareMeshShape } from './mesh-shape.ts';
 import { type SteppedState, dragged, draggedFall, splinePoint, steppedPath } from './motion.ts';
+import type { NoiseField } from './noise.ts';
 import { Channel, hash2, random } from './random.ts';
 import { sheetTile } from './texture-sheet.ts';
 
@@ -165,6 +166,8 @@ interface Placing {
 /** what a freely moving particle's path starts from, in the emitter's frame */
 interface PathStart {
 	id: number;
+	born: number;
+	noiseStrength: number;
 	start: Vec3;
 	direction: Vec3;
 	/** m/s along {@link direction}, the speed modifier left out */
@@ -212,6 +215,8 @@ const begin = {
 /** the path `#place` hands `#freePath` or `#steppedPath` */
 const path: PathStart = {
 	id: 0,
+	born: 0,
+	noiseStrength: 0,
 	start: begin.position,
 	direction: begin.direction,
 	speed: 0,
@@ -349,6 +354,7 @@ export const particleSettleTime = (info: ParticleSystemInfo, seed: number): numb
 export class ParticleSimulation {
 	readonly info: ParticleSystemInfo;
 	readonly #seed: number;
+	readonly #noise: NoiseField | null;
 	/** seconds before the first emission, drawn once per emitter as the game draws it once per play */
 	readonly #startDelay: number;
 	/** the longest a particle lives, s */
@@ -447,10 +453,12 @@ export class ParticleSimulation {
 	/**
 	 * @param info the system
 	 * @param seed the emitter's random seed; emitters drawing other meshes of the same renderer share it
+	 * @param noise optional world-space field of a photo emitter
 	 */
-	constructor(info: ParticleSystemInfo, seed: number) {
+	constructor(info: ParticleSystemInfo, seed: number, noise: NoiseField | null = null) {
 		this.info = info;
 		this.#seed = seed;
+		this.#noise = noise;
 		this.#subEmitter = info.subEmitter ?? null;
 		this.#parent =
 			this.#subEmitter === null
@@ -1351,7 +1359,19 @@ export class ParticleSimulation {
 			};
 		}
 		let extra: (age: number, moved: Readonly<Vec3>) => Readonly<Vec3> = noExtra;
-		if (velocity !== null) {
+		const noise = this.#noise;
+		if (noise !== null) {
+			// The photo emitter contract excludes VelocityModule.
+			extra = (t, moved) =>
+				noise.velocity(
+					stepped.extra,
+					start[0] + moved[0],
+					start[1] + moved[1],
+					start[2] + moved[2],
+					motion.born + t,
+					motion.noiseStrength,
+				);
+		} else if (velocity !== null) {
 			const { linearRandoms, orbitRandoms, linear, spin, from, outward } = stepped;
 			for (let axis = 0; axis < 3; axis++) {
 				linearRandoms[axis] = random(seed, id, Channel.VelocityX + axis);
@@ -1561,6 +1581,7 @@ export class ParticleSimulation {
 		if (motion.kind === 'free') {
 			const { velocity, clamp } = motion;
 			birth.speed = evaluateMinMax(motion.startSpeed, u, random(seed, id, Channel.Speed));
+			birth.noiseStrength = this.#noise?.strength(hash2(seed, id)) ?? 0;
 			// gravity, which Unity always pulls down the world's y
 			birth.gravity = GRAVITY * evaluateMinMax(motion.gravityModifier, u, random(seed, id, Channel.Gravity));
 			if (velocity !== null) {
@@ -1713,6 +1734,8 @@ export class ParticleSimulation {
 				path.modifierCurve.r = birth.modifierR;
 			}
 			path.id = id;
+			path.born = particle.born;
+			path.noiseStrength = birth.noiseStrength;
 			path.speed = birth.speed;
 			path.modifier = birth.modifier;
 			path.hasModifierCurve = hasModifierCurve;
@@ -1722,7 +1745,7 @@ export class ParticleSimulation {
 			path.growth = birth.growth;
 			const dragWithVelocity =
 				clamp?.kind === 'drag' && (this.#hasLinear || this.#hasRadial || this.#hasOrbital);
-			if (clamp?.kind === 'limit' || motion.forces !== null || dragWithVelocity) {
+			if (clamp?.kind === 'limit' || motion.forces !== null || dragWithVelocity || this.#noise !== null) {
 				this.#steppedPath(clamp, velocity, path, position, moving);
 			} else {
 				this.#freePath(clamp, velocity, path, birth, position, moving);

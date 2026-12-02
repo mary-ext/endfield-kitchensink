@@ -5,7 +5,7 @@ import {
 } from '@endfield/noclip-format/particles';
 import type { Vec3 } from '@endfield/noclip-format/values';
 
-import { times3Into } from '../math/mat3.ts';
+import { inverse3, times3Into } from '../math/mat3.ts';
 
 import { evaluateMinMax } from './curves.ts';
 
@@ -27,20 +27,7 @@ export const prepareField = (info: ParticleForceFieldInfo): PreparedField => {
 	const m = info.fromEmitter;
 	// row r, column c of a column-major 4×4 is m[c * 4 + r]
 	const a = [m[0], m[4], m[8], m[1], m[5], m[9], m[2], m[6], m[10]];
-	const cofactor = [
-		a[4] * a[8] - a[5] * a[7],
-		a[2] * a[7] - a[1] * a[8],
-		a[1] * a[5] - a[2] * a[4],
-		a[5] * a[6] - a[3] * a[8],
-		a[0] * a[8] - a[2] * a[6],
-		a[2] * a[3] - a[0] * a[5],
-		a[3] * a[7] - a[4] * a[6],
-		a[1] * a[6] - a[0] * a[7],
-		a[0] * a[4] - a[1] * a[3],
-	];
-	const det = a[0] * cofactor[0] + a[1] * cofactor[3] + a[2] * cofactor[6];
-	const inverse = Math.abs(det) > 1e-20 ? cofactor.map((value) => value / det) : [1, 0, 0, 0, 1, 0, 0, 0, 1];
-	return { info, toField: a, toFieldOffset: [m[12], m[13], m[14]], fromField: inverse };
+	return { info, toField: a, toFieldOffset: [m[12], m[13], m[14]], fromField: inverse3(a) };
 };
 
 /** one particle's random values for the force fields, the same for every field as in the game */

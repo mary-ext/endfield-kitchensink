@@ -81,6 +81,8 @@ export interface RendererCandidate {
 	proxyLevels: number | null;
 	/** enabled ParticleSystem modules not simulated by the viewer */
 	droppedModules?: string[];
+	/** source system of a played emitter, for consumers that can handle additional modules */
+	particleSource?: ObjectRef;
 }
 
 /** a looping clip's material values on one renderer */
