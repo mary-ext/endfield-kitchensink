@@ -30,6 +30,12 @@ importers:
         specifier: 7.1.0-beta.tsrs5
         version: 7.1.0-beta.tsrs5
 
+  apps/noclip/bc7:
+    devDependencies:
+      '@endfield/noclip-format':
+        specifier: workspace:*
+        version: link:../format
+
   apps/noclip/format: {}
 
   apps/noclip/packer:

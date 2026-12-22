@@ -12,6 +12,7 @@ Last verified: 2026-12-01
 - `packages/cli` (`@endfield/cli`): the `pnpm ef` datamining CLI (`init`, `vfs`, `bundle`, `data`,
   `inspect`)
 - `apps/noclip/`: the WebGPU noclip viewer app
+  - `apps/noclip/bc7` (`@endfield/noclip-bc7`): lossless BC7 texture recoder (C++ built to wasm)
   - `apps/noclip/format` (`@endfield/noclip-format`): package contract shared by the packer and
     viewer
   - `apps/noclip/packer` (`@endfield/noclip-packer`): the `pnpm noclip` CLI; reads the install and

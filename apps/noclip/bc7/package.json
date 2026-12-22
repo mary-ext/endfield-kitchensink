@@ -1,0 +1,15 @@
+{
+	"name": "@endfield/noclip-bc7",
+	"version": "0.0.0",
+	"private": true,
+	"description": "lossless BC7 recoder for noclip packages: smaller than zstd, decoded by the viewer's workers",
+	"type": "module",
+	"exports": {
+		"./codec.wasm": "./src/codec.wasm",
+		"./profiles.bin.zst": "./src/profiles.bin.zst",
+		"./*": "./src/*.ts"
+	},
+	"devDependencies": {
+		"@endfield/noclip-format": "workspace:*"
+	}
+}
