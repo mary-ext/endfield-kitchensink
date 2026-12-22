@@ -23,6 +23,7 @@ pnpm noclip --help
 | command   | purpose                                                                                    |
 | --------- | ------------------------------------------------------------------------------------------ |
 | `pack`    | writes a viewer package for one streaming scene (or repacks existing packages)             |
+| `publish` | combines packages into one directory for hosting, storing what they share once             |
 | `audit`   | queries packed packages under `apps/noclip/viewer/out/` without opening the install        |
 | `scene`   | browses scenes/dungeons, levels, spatial placements, chunks, placed prefabs, env, controls |
 | `inspect` | decodes and summarizes a prefab, compiled material, or water config                        |
@@ -231,3 +232,25 @@ report. each package also writes a `debug/` directory ignored by the viewer:
 when something is missing in the viewer, trace it with `instances.jsonl` (block → entity/chunk) and
 `assets.json` (why an asset didn't convert). extractor gaps are listed in
 [status.md](status.md#packaging).
+
+## publish
+
+```sh
+pnpm noclip publish <target>                # every package under apps/noclip/viewer/out/
+pnpm noclip publish <target> map01 map02
+```
+
+combines packages into a [published tree](package-format.md#published-trees) for a static host.
+dungeons are mostly built from the maps' assets, so all 18 packages packed on 2026-12-22 take 16.0
+GB instead of 34.1 GB; map01, map02 and Dijiang alone take 14.0 GB instead of 16.8 GB. it reads only
+packages, not the install, and takes seconds. pack with `--texture-codec bc7` first: publishing
+doesn't recompress.
+
+- **updating**: publishing to the same target keeps its archives and adds only new blobs, so syncing
+  it to a host uploads little (adding a 1.2 GB dungeon added 0.31 GB; regrouping from scratch would
+  have changed 11.9 GB). archives less than half in use are dropped and their live blobs rewritten.
+  `--rebuild` regroups everything.
+- **contents**: the target ends up with exactly the packages of the last run. a host's own files,
+  like `_headers`, are left alone, and a directory publish didn't create is refused.
+- **syncing**: upload new archives before cores, and delete old archives last, so visitors never
+  read a core whose archives are missing.

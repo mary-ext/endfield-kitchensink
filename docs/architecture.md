@@ -47,12 +47,12 @@ unchecked facts marked. app implementations live under `apps/<app>/docs/`. links
 
 applications depend on `packages/*`, never on each other.
 
-| app / package   | name                      | owns                                                                                                                        |
-| --------------- | ------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `noclip/bc7`    | `@endfield/noclip-bc7`    | lossless BC7 recoder: C++ source and trainer (`native/`), the built wasm and trained tables, and their TypeScript wrapper   |
-| `noclip/format` | `@endfield/noclip-format` | package contract: manifest and table types, enums, path constants, binary codecs for hot data, and scene-control rules      |
-| `noclip/packer` | `@endfield/noclip-packer` | `pnpm noclip` CLI (`pack`, `audit`, `scene`, `inspect`, `data`), game-world interpretation, asset conversion, and archiving |
-| `noclip/viewer` | `@endfield/noclip-viewer` | package sources (HTTP, File System Access, OPFS), decode workers, streaming and tile selection, WebGPU rendering, React UI  |
+| app / package   | name                      | owns                                                                                                                                   |
+| --------------- | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `noclip/bc7`    | `@endfield/noclip-bc7`    | lossless BC7 recoder: C++ source and trainer (`native/`), the built wasm and trained tables, and their TypeScript wrapper              |
+| `noclip/format` | `@endfield/noclip-format` | package contract: manifest and table types, enums, path constants, binary codecs for hot data, and scene-control rules                 |
+| `noclip/packer` | `@endfield/noclip-packer` | `pnpm noclip` CLI (`pack`, `publish`, `audit`, `scene`, `inspect`, `data`), game-world interpretation, asset conversion, and archiving |
+| `noclip/viewer` | `@endfield/noclip-viewer` | package sources (HTTP, File System Access, OPFS), decode workers, streaming and tile selection, WebGPU rendering, React UI             |
 
 dependencies are one-way:
 

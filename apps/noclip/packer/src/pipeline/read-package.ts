@@ -39,6 +39,13 @@ import { openArchive, type Archive } from '@mary-ext/czar';
 import { fromFileHandle } from '@mary-ext/czar/node';
 
 const BLOB_MEMBER = /^blobs\/(?:.+\/)?([0-9a-f]+)\.[a-z]+$/;
+
+/**
+ * @param path an archive member's path
+ * @returns the hash of the blob it names (see `blobPath`), or `null` for another member
+ */
+export const blobHashOf = (path: string): string | null => BLOB_MEMBER.exec(path)?.[1] ?? null;
+
 const INSTANCE_MEMBER = /^blobs\/(?:.+\/)?([0-9a-f]+)\.inst$/;
 
 const CORE_PATH_ALIASES = new Map<string, string>(Object.entries(CORE_PATHS));
@@ -126,6 +133,11 @@ export class PackedPackage implements AsyncDisposable {
 	 */
 	readCore(path: string): Promise<Uint8Array> {
 		return readCoreMember(this.#core, resolveCorePath(path));
+	}
+
+	/** @returns every member of `core.czar` as stored, in archive order */
+	coreMembers(): Promise<{ path: string; data: Uint8Array }[]> {
+		return Promise.all(this.#core.files.map(async (file) => ({ path: file.path, data: await file.bytes() })));
 	}
 
 	/** @returns decoded `tree.bin` */
@@ -296,9 +308,9 @@ export class PackedPackage implements AsyncDisposable {
 				if (id === undefined) {
 					continue;
 				}
-				const match = BLOB_MEMBER.exec(file.path);
-				if (match !== null) {
-					hashes.set(id, match[1]);
+				const hash = blobHashOf(file.path);
+				if (hash !== null) {
+					hashes.set(id, hash);
 				}
 			}
 		};

@@ -239,14 +239,14 @@ export type ArchiveInfo =
 	| (StreamedArchive & {
 			/**
 			 * `assets/<l>_<x>_<z>[.<part>]-<id>.czar`, `assets/common[.<part>]-<id>.czar` or
-			 * `assets/terrain-layers-<id>.czar`
+			 * `assets/terrain-layers-<id>.czar`; in a published tree, `../assets/<group>-<id>.czar`
 			 */
 			role: 'assets';
 			/**
 			 * the tile at or above the shard level whose subtree is the smallest one containing every use of each
 			 * asset in it, or `null` for common and terrain layer archives (global content, or uses under different
-			 * root tiles). so everything a tile draws lives in the `assets` archives of that tile and its
-			 * ancestors, plus common
+			 * root tiles) and in published trees. so everything a tile draws lives in the `assets` archives of that
+			 * tile and its ancestors, plus common
 			 */
 			tile: TileKey | null;
 	  })
@@ -257,7 +257,7 @@ export type ArchiveInfo =
 
 /** what every archive but the core records */
 export interface StreamedArchive {
-	/** path relative to the package root */
+	/** path relative to the package root; `../assets/…` for assets in a published tree */
 	name: string;
 	/** total byte length, which a reader can compare to notice an archive replaced by a re-pack */
 	size: number;

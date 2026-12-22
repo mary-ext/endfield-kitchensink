@@ -67,6 +67,36 @@ no Node API or workspace dependencies.
   `.<out>.staging` (using `.spool` when no pack cache exists) and atomically renames into place on
   success.
 
+### published trees
+
+[`publish`](packing.md#publish) writes several packages into one directory, storing asset blobs
+once:
+
+```
+<tree>/
+  publish.json                    marks the directory as publish's to change
+  assets/shared-<id>.czar         asset blobs of several packages
+  assets/<package>-<id>.czar      ... of one package when they were added
+  <package>/core.czar             the package's core, naming its assets as `../assets/…`
+  <package>/{shards,irradiance}/  its other archives, unchanged
+```
+
+only the blob table and the manifest's `archives` and `generation` differ from the packages
+published, and readers need nothing new: archive names resolve against the package's URL. a package
+can't be opened from a local folder or copied to browser storage out of a tree, since its assets are
+outside its directory.
+
+at 100 Mbit/s and 40 ms, six of seven packages opened slightly sooner from a tree of all 18 than on
+their own; the smallest took 0.7 s longer.
+
+shared blobs get their own few large archives because readers bundle ranges into one request only
+within an archive. alternatives measured on the opening views of four packages at 100 Mbit/s, 40 ms:
+
+- leaving shared blobs in the first package's archives: 1.6–2.7× the requests, up to 1.4 s slower
+- 128 MB archives instead of 1 GB: 2× the requests, ~10% slower
+- ordering members coarse level first, or by where they're used: fewer requests, but merged reads
+  take in 6–20% more bytes, for no gain in time
+
 ## containers and blobs
 
 archives use **czar** ([`@mary-ext/czar`](https://www.npmjs.com/package/@mary-ext/czar)): magic,

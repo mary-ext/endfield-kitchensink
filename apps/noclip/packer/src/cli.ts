@@ -8,6 +8,7 @@ import { auditParser } from './cli/commands/audit/parser.ts';
 import { dataParser } from './cli/commands/data/parser.ts';
 import { inspectParser } from './cli/commands/inspect/parser.ts';
 import { packParser } from './cli/commands/pack/parser.ts';
+import { publishParser } from './cli/commands/publish/parser.ts';
 import { sceneParser } from './cli/commands/scene/parser.ts';
 
 // exit quietly when piped into `head` and the like
@@ -35,6 +36,10 @@ const rootParser = or(
 		description: message`write a viewer package for one streaming scene (e.g. map02), or with --existing repack every package already under apps/noclip/viewer/out/ (preserving each package's scene, --level, and --bounds from its manifest) in one install session.`,
 		footer: message`output defaults to apps/noclip/viewer/out/<scene>[-<level>]. converted meshes, textures, and blobs are cached across packs under apps/noclip/viewer/out/.cache and swept to what built packages hold; pass --no-cache to bypass caching.`,
 	}),
+	command('publish', publishParser, {
+		brief: message`write packages into one directory for hosting, storing what they share once`,
+		description: message`combine packages from apps/noclip/viewer/out/ (or --dir) into a directory for a static host. blobs several packages use are stored once, so the packages in it only work together. publishing to the same directory again adds only what's new.`,
+	}),
 	command('scene', sceneParser, {
 		brief: message`browse scenes, levels, controls, environments, and everything placed near a point`,
 	}),
@@ -56,6 +61,11 @@ try {
 		case 'pack': {
 			const { runPack } = await import('./cli/commands/pack/run.ts');
 			await runPack(parsed);
+			break;
+		}
+		case 'publish': {
+			const { runPublish } = await import('./cli/commands/publish/run.ts');
+			await runPublish(parsed);
 			break;
 		}
 		case 'data': {
