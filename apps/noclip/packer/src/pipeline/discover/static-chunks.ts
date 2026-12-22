@@ -23,7 +23,7 @@ import { type InstanceInput, rowReach } from '../instances/instances.ts';
 
 import { decalPlacement, type PackContent } from './pack-content.ts';
 
-const WORLD_INDEX_ENTRY = new URL('../../game/world/world-index.ts', import.meta.url);
+const WORLD_INDEX_ENTRY = new URL(import.meta.resolve('@endfield/install/world-index'));
 
 // the scene's chunk files: static entities, foliage grids and local lights, filed as
 // apps/noclip/docs/packing.md#how-the-packer-files-instances describes
