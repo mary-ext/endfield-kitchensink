@@ -576,6 +576,8 @@ only `map01` and `map02` are tested. other scenes listed by `scene list` are unv
 - **prefab LODGroups**: switch on packed `LODG` reference spheres without cross-fade or game LOD
   bias.
 - **textures**: formats without WebGPU equivalents fail ([asset classes](packing.md#asset-classes)).
+- **HLOD normal atlases**: not sampled (they aren't tangent-space maps the shader can read), so not
+  packed ([textures](package-format.md#textures-tex)); drawing them would add ~1.3 GB to map02.
 - **instance blocks**: full f32 rows could shrink ~50% with meshopt filters or quantization
   ([instance block](package-format.md#instance-block-inst-efin)).
 - **archive grouping**: global scenery pulls assets into `assets/common` instead of placing by

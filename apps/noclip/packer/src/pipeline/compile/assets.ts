@@ -25,6 +25,7 @@ import {
 	materialVat,
 	materialSway,
 	materialVertexOffset,
+	sampledSlots,
 } from '../../game/materials/material-describe.ts';
 import { type LocatedMaterial, locateMaterial } from '../../game/materials/material-load.ts';
 import { type MaterialValues as ConvertedMaterial, readerOf } from '../../game/materials/material-values.ts';
@@ -171,8 +172,8 @@ export interface AssetConversion {
 		geometries: (AssetDebug & { tangentUvs?: number[]; unanimated?: string })[];
 		materials: MaterialDebug[];
 		/**
-		 * by texture object, in first-use order; `id` is its texture-table entry, `approximations` the settings
-		 * WebGPU can't express (absent when there are none)
+		 * by packed texture object, in first-use order; `id` is its texture-table entry, `approximations` the
+		 * settings WebGPU can't express (absent when there are none)
 		 */
 		textures: (AssetDebug & { id: number; approximations?: string[] })[];
 	};
@@ -222,7 +223,11 @@ export const convertAssets = async (input: AssetConversionInput): Promise<AssetC
 	const textureUses = new TextureUses();
 	const materials = await loadMaterials(input, jobs, textureUses);
 	const extraIndices = input.extraTextures.map((group) =>
-		group.map(({ ref, place }) => textureUses.use('locator' in ref ? ref : locatedObject(ref), place)),
+		group.map(({ ref, place }) => {
+			const id = textureUses.intern('locator' in ref ? ref : locatedObject(ref));
+			textureUses.pack(id, place);
+			return id;
+		}),
 	);
 	timer.end('materials');
 	// textures don't depend on geometry, so both share the worker pool; start geometry first so its initial
@@ -565,22 +570,34 @@ class ConvertJobs {
 	}
 }
 
+/** a texture object a material binds or a table references */
+interface TextureUse {
+	key: string;
+	locator: ObjectLocator;
+	/** whether a surface or a table samples it; the rest only feed conversion (vertex animations) or nothing */
+	packed: boolean;
+	/** where its blobs go, once packed */
+	place: Place;
+}
+
 /** texture objects in first-use order, each with a provisional id and the places of its uses */
 class TextureUses {
-	readonly objects: { key: string; locator: ObjectLocator; place: Place }[] = [];
+	readonly objects: TextureUse[] = [];
 	readonly #index = new Map<string, number>();
 
-	/** @returns the texture's provisional id */
-	use({ key, locator }: LocatedObject, place: Place): number {
-		let index = this.#index.get(key);
-		if (index === undefined) {
-			index = this.objects.length;
-			this.#index.set(key, index);
-			this.objects.push({ key, locator, place });
-		} else {
-			this.objects[index].place = mergePlaces(this.objects[index].place, place);
-		}
-		return index;
+	/** @returns the texture's provisional id. it isn't packed until {@link pack} */
+	intern({ key, locator }: LocatedObject): number {
+		return this.#index.getOrInsertComputed(
+			key,
+			() => this.objects.push({ key, locator, packed: false, place: undefined }) - 1,
+		);
+	}
+
+	/** packs a texture, noting a place it's sampled from */
+	pack(id: number, place: Place): void {
+		const object = this.objects[id];
+		object.packed = true;
+		object.place = mergePlaces(object.place, place);
 	}
 }
 
@@ -693,7 +710,7 @@ const loadMaterials = async (
 					if (resolved?.texture == null) {
 						return undefined;
 					}
-					return textures.use(resolved.texture, place);
+					return textures.intern(resolved.texture);
 				},
 			);
 			const heightmap = loaded.textures[SLUDGE_HEIGHTMAP_SLOT];
@@ -703,12 +720,15 @@ const loadMaterials = async (
 					jobs.fail('texture slot', new Error(heightmap.error));
 				} else if (heightmap.texture !== null) {
 					converted.material.slots[SLUDGE_HEIGHTMAP_SLOT] = {
-						texture: textures.use(heightmap.texture, place),
+						texture: textures.intern(heightmap.texture),
 						uv: 0,
 						scale: [1, 1],
 						offset: [0, 0],
 					};
 				}
+			}
+			for (const slot of sampledSlots(converted.material, shader.entry)) {
+				textures.pack(converted.material.slots[slot].texture, place);
 			}
 			const notDrawn = keywordsNotDrawn(loaded.shader.name, converted.material.keywords);
 			for (const keyword of notDrawn) {
@@ -1030,12 +1050,15 @@ const convertGeometries = async (
 
 // #region textures
 
+/** the id slots get for a texture nothing samples; it never reaches a table, since no surface reads the slot */
+const UNPACKED_TEXTURE = -1;
+
 /** the converted textures */
 interface ConvertedTextures {
 	entries: TextureEntry[];
 	samplers: TextureSampler[];
 	debug: AssetConversion['debug']['textures'];
-	/** by provisional id (per object), its texture-table id */
+	/** by provisional id (per object), its texture-table id; {@link UNPACKED_TEXTURE} for one that isn't packed */
 	ids: number[];
 	pieces: Record<string, BlobTally>;
 	formats: Record<string, number>;
@@ -1043,34 +1066,39 @@ interface ConvertedTextures {
 	approximations: Record<string, number>;
 }
 
-/** converts every texture object on the worker pool while geometry runs, collecting small results in order */
+type TextureResults = ReadonlyMap<
+	TextureUse,
+	ConvertResultOf<Extract<ConvertJob, { kind: 'texture' }>> | Error
+>;
+
+/** converts every packed texture object on the worker pool while geometry runs, collecting small results */
 const startTextureJobs = (
 	input: AssetConversionInput,
 	jobs: ConvertJobs,
-	objects: TextureUses['objects'],
-): Promise<(ConvertResultOf<Extract<ConvertJob, { kind: 'texture' }>> | Error)[]> => {
-	const results: (ConvertResultOf<Extract<ConvertJob, { kind: 'texture' }>> | Error)[] = [];
+	objects: readonly TextureUse[],
+): Promise<TextureResults> => {
+	const results = new Map<TextureUse, ConvertResultOf<Extract<ConvertJob, { kind: 'texture' }>> | Error>();
 	const inFlight = Math.max(CONVERSIONS_IN_FLIGHT, input.pool.size * 8);
 	return orderedPool(
-		objects,
+		objects.filter(({ packed }) => packed),
 		inFlight,
 		(object) =>
 			jobs.run(
 				{ kind: 'texture', locator: object.locator, zstdLevel: input.textureZstdLevel },
 				object.locator.bundleIndex,
 			),
-		(result) => {
-			results.push(result);
+		(result, object) => {
+			results.set(object, result);
 		},
 	).then(() => results);
 };
 
-/** commits every converted texture object in id order, storing equal contents once and their pieces together */
+/** commits every packed texture object in id order, storing equal contents once and their pieces together */
 const finishTextures = async (
 	input: AssetConversionInput,
 	jobs: ConvertJobs,
-	objects: TextureUses['objects'],
-	pending: Promise<(ConvertResultOf<Extract<ConvertJob, { kind: 'texture' }>> | Error)[]>,
+	objects: readonly TextureUse[],
+	pending: Promise<TextureResults>,
 ): Promise<ConvertedTextures> => {
 	const results = await pending;
 	const out: ConvertedTextures = {
@@ -1085,8 +1113,12 @@ const finishTextures = async (
 	};
 	const samplerIds = new Map<string, number>();
 	const byContent = new Map<string, number>();
-	for (const [index, result] of results.entries()) {
-		const object = objects[index];
+	for (const object of objects) {
+		const result = results.get(object);
+		if (result === undefined) {
+			out.ids.push(UNPACKED_TEXTURE);
+			continue;
+		}
 		if (result instanceof Error) {
 			out.ids.push(out.entries.length);
 			out.debug.push({

@@ -13,7 +13,7 @@ import type {
 
 import { pastUvSets, undrawnKeywords } from '../describe-steps.ts';
 import { BlendFactor } from '../material-classify.ts';
-import { isUnsupported, type MaterialReader, unsupported } from '../material-values.ts';
+import { isUnsupported, type MaterialReader, readerOf, unsupported } from '../material-values.ts';
 import { VAT_KEYWORDS, vatOf } from '../surfaces/vat-animation.ts';
 
 import {
@@ -181,7 +181,8 @@ const baseRigidBodyOf = (reader: MaterialReader): UnsupportedSurface | null => {
 	if (reader.has(VAT_KEYWORDS.soft)) {
 		return unsupported('a rigid-body animation combined with a soft-body animation');
 	}
-	const animation = vatOf(reader);
+	// read past `sampledSlots`: the mesh is baked with these textures, so the surface doesn't sample them
+	const animation = vatOf(readerOf(reader.material, reader.shader));
 	return animation !== null && isUnsupported(animation) ? animation : null;
 };
 

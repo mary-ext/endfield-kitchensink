@@ -195,12 +195,9 @@ export const materialVertexOffset = (material: MaterialValues, shader: ShaderEnt
 		? vertexOffsetOf(readerOf(material, shader))
 		: null;
 
-/**
- * @param material a converted material
- * @param shader its shader's entry
- * @returns its surface description
- */
-export const describeMaterial = (material: MaterialValues, shader: ShaderEntry): MaterialSurface => {
+/** describes the material a reader resolves; see {@link describeMaterial} */
+const describe = (reader: MaterialReader): MaterialSurface => {
+	const { material, shader } = reader;
 	// the water pipeline's proxy meshes, which the water pass stands in for
 	if (shader.family === 'waterProxy') {
 		return { kind: 'undrawn', reason: 'a water proxy, which feeds the water pass' };
@@ -218,5 +215,40 @@ export const describeMaterial = (material: MaterialValues, shader: ShaderEntry):
 	}
 	const describers = DESCRIBERS[shader.family];
 	const describer = describers instanceof Map ? describers.get(shader.name) : describers;
-	return describer === undefined ? noLook : describer(readerOf(material, shader));
+	return describer === undefined ? noLook : describer(reader);
+};
+
+/**
+ * @param material a converted material
+ * @param shader its shader's entry
+ * @returns its surface description
+ */
+export const describeMaterial = (material: MaterialValues, shader: ShaderEntry): MaterialSurface =>
+	describe(readerOf(material, shader));
+
+/**
+ * the bound slots a material's surface can sample, for packing only those textures. a material often binds
+ * more: HLOD normal maps, the maps of layers its keywords leave off, vertex animations its meshes are baked
+ * with
+ *
+ * @param material a converted material
+ * @param shader its shader's entry
+ * @returns the property names of the bound slots {@link describeMaterial} reads, none for a material that
+ *   isn't drawn
+ */
+export const sampledSlots = (material: MaterialValues, shader: ShaderEntry): ReadonlySet<string> => {
+	const read = new Set<string>();
+	const reader = readerOf(material, shader);
+	const surface = describe({
+		...reader,
+		slot: (name) => {
+			const slot = reader.slot(name);
+			if (slot !== undefined) {
+				read.add(name);
+			}
+			return slot;
+		},
+	});
+	// a material can bail out after reading some slots
+	return surface.kind === 'unsupported' || surface.kind === 'undrawn' ? new Set() : read;
 };

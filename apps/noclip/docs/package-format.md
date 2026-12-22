@@ -398,9 +398,9 @@ each stream is one vertex buffer, numbered by Unity's `VertexAttribute`:
 | 13 bones   | `uint8x4`, or `uint16x4` past 256 bones                                                                                                                                                                                        | animated geometries only (up to 65,536 bones)                                                                             |
 
 - **tangents**: normal-mapped materials are detected by shader `[Normal]` flags (fallback: slot name
-  containing `normal` or `bump`). tangents use Unity's left-handed frame
-  (`bitangent = cross(n, t) · sign`); the shader multiplies `sign` by the world matrix determinant
-  sign for mirrored instances. vertices split across mirrored UV seams.
+  containing `normal` or `bump`), except on HLODs, whose normal maps aren't sampled. tangents use
+  Unity's left-handed frame (`bitangent = cross(n, t) · sign`); the shader multiplies `sign` by the
+  world matrix determinant sign for mirrored instances. vertices split across mirrored UV seams.
 - **swaying and vertex-offset bounds**: swaying meshes
   ([swaying cloth](../../../docs/game-data/materials.md#swaying-cloth),
   [pendulums](../../../docs/game-data/materials.md#swinging-pendulums)) expand table `bounds` by
@@ -414,6 +414,11 @@ each stream is one vertex buffer, numbered by Unity's `VertexAttribute`:
 - **UV orientation**: UVs and textures are unflipped (texel row 0 at `v = 0`).
 
 ### textures (`.tex`)
+
+only textures that a surface, water, environment, particle, or probe entry samples are packed.
+materials often bind more: HLOD normal atlases, maps of layers their keywords leave off, and vertex
+animation textures already baked into meshes
+([conversion](packing.md#asset-conversion-and-workers)).
 
 raw BC or float blocks unchanged (no transcoding, no KTX2); sRGB comes from the texture asset. each
 texture splits into pieces:

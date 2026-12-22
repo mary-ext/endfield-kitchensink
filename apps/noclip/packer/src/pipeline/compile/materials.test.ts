@@ -136,6 +136,18 @@ describe('convertMaterial', () => {
 		assert.equal(normalMapUv, 0);
 	});
 
+	it('wants no tangents for an HLOD’s normal map', () => {
+		const interned = new ShaderTable().intern({ ...shader, name: 'HGRP/LitHLOD' }, 'hlod');
+		const { material, normalMapUv } = convertMaterial(
+			record,
+			classifyHgrpMaterial(record, shader),
+			interned,
+			() => 7,
+		);
+		assert.ok('_NormalMap' in material.slots);
+		assert.equal(normalMapUv, null);
+	});
+
 	it('drops slots whose texture couldn’t be located', () => {
 		const interned = new ShaderTable().intern(shader, 'lit');
 		const { material, normalMapUv } = convertMaterial(

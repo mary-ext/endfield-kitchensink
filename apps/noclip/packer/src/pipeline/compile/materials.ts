@@ -115,7 +115,10 @@ const LIT_UV_SET_FAMILIES: ReadonlySet<ShaderFamily> = new Set([
 /** a material converted for the table */
 export interface ConvertedMaterial {
 	material: MaterialValues;
-	/** the lowest UV set a bound normal map samples, or `null` without one; meshes drawn with it get tangents */
+	/**
+	 * the lowest UV set a bound normal map samples, or `null` without one or for an HLOD; meshes drawn with it
+	 * get tangents
+	 */
 	normalMapUv: number | null;
 }
 
@@ -191,7 +194,8 @@ export const convertMaterial = (
 			}
 		}
 		slots[name] = { texture, uv, scale: slot.scale, offset: slot.offset };
-		if (defaults.normalMaps.includes(name) || NORMAL_SLOT.test(name)) {
+		// HLOD normal maps aren't sampled (`describeLit`), so their meshes need no tangents
+		if (defaults.family !== 'hlod' && (defaults.normalMaps.includes(name) || NORMAL_SLOT.test(name))) {
 			normalMapUv = normalMapUv === null ? uv : Math.min(normalMapUv, uv);
 		}
 	}

@@ -160,7 +160,9 @@ for prefabs, dynamic structures, and interactives, see
 ### asset conversion and workers
 
 materials convert first on the main thread (bounded concurrency) because materials determine
-required mesh tangents and used textures. meshes and textures then convert on worker threads:
+required mesh tangents and used textures. a bound texture is converted only if describing its
+material reads the slot (`sampledSlots`), so a surface that starts sampling a new slot gets its
+texture on the next pack. meshes and textures then convert on worker threads:
 
 - each worker opens the install itself, writes blobs directly to the blob store, and returns small
   metadata. the bundle manifest is decompressed once into shared memory for all workers.
