@@ -30,23 +30,25 @@ export const shortHash = (data: Uint8Array | string): string => {
 };
 
 /**
- * picks a blob's stored form: the zstd frame when it saves at least 1/32 of the bytes (a frame costs a decode
+ * picks a blob's stored form: the packed one when it saves at least 1/32 of the bytes (it costs a decode
  * pass), else the raw bytes
  *
  * @param raw the blob's bytes
- * @param packed `raw` as one zstd frame, or `null` when the blob isn't compressed
+ * @param packed `raw` under `codec`, or `null` when the blob isn't compressed
+ * @param codec how `packed` is encoded
  * @returns the stored bytes and their description
  */
 export const storedBlob = (
 	raw: Uint8Array,
 	packed: Uint8Array | null,
+	codec: BlobCodec = BlobCodec.Zstd,
 ): { meta: BlobMeta; stored: Uint8Array } => {
 	const pays = packed !== null && packed.length <= raw.length - raw.length / 32;
 	const stored = pays ? packed : raw;
 	return {
 		meta: {
 			hash: shortHash(stored),
-			codec: pays ? BlobCodec.Zstd : BlobCodec.None,
+			codec: pays ? codec : BlobCodec.None,
 			length: stored.length,
 			rawLength: raw.length,
 			crc32: crc32(stored),

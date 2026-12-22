@@ -21,6 +21,7 @@ import { buildFoliageRows } from '../content/foliage-rows.ts';
 import { buildInstanceRows } from '../content/instance-rows.ts';
 import { buildRowBounds } from '../content/row-groups.ts';
 
+import { undoCodec } from './blob-codec.ts';
 import type {
 	DecodedGeometry,
 	DecodedSkin,
@@ -29,7 +30,7 @@ import type {
 	UvTransform,
 	WorkerMessage,
 } from './decode-protocol.ts';
-import { decompressZstd, zstdReady } from './zstd.ts';
+import { zstdReady } from './zstd.ts';
 
 /** buffers sent by the pool, by id, until no request reads them */
 const buffers = new Map<number, ArrayBuffer>();
@@ -50,17 +51,10 @@ const unwrap = (request: DecodeRequest): Unwrapped => {
 		throw new Error(`decode request reads buffer ${request.buffer}, which this worker doesn't hold`);
 	}
 	const stored = new Uint8Array(data, request.offset, request.length);
-	switch (request.codec) {
-		case BlobCodec.None: {
-			return { raw: stored, owned: request.last };
-		}
-		case BlobCodec.Zstd: {
-			return { raw: decompressZstd(stored, request.rawLength), owned: true };
-		}
-		default: {
-			throw new Error(`unknown blob codec ${String(request.codec)}`);
-		}
-	}
+	return {
+		raw: undoCodec(stored, request.codec, request.rawLength),
+		owned: request.codec !== BlobCodec.None || request.last,
+	};
 };
 
 /** @returns the bytes' buffer if they span all of it, else a copy, so it can be transferred */

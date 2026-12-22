@@ -1,6 +1,5 @@
 import { type AssembliesTable, decodeAssembliesTable } from '@endfield/noclip-format/assemblies';
 import { decodeBlobTable, type BlobRecord } from '@endfield/noclip-format/blob-table';
-import { BlobCodec } from '@endfield/noclip-format/blobs';
 import {
 	type ClothDataBlob,
 	type ClothTable,
@@ -36,6 +35,7 @@ import type { WaterTable } from '@endfield/noclip-format/water';
 
 import { fromUint8Array, openArchive } from '@mary-ext/czar';
 
+import { undoCodec } from './blob-codec.ts';
 import type { PackageSource } from './package-source.ts';
 import { decompressZstd, zstdReady } from './zstd.ts';
 
@@ -235,7 +235,7 @@ export const openViewerPackage = async (
 				return null;
 			}
 			const record = blobs[cloth.blob];
-			let stored: Uint8Array;
+			let stored: Uint8Array<ArrayBuffer>;
 			if (record.archive === CORE_ARCHIVE_INDEX) {
 				stored = new Uint8Array(await readCoreBlob(cloth.blob));
 			} else {
@@ -246,8 +246,7 @@ export const openViewerPackage = async (
 					fileSize: range.archiveSize,
 				});
 			}
-			const raw = record.codec === BlobCodec.Zstd ? decompressZstd(stored, record.rawLength) : stored;
-			return decodeClothDataBlob(raw);
+			return decodeClothDataBlob(undoCodec(stored, record.codec, record.rawLength));
 		},
 		readCoreBlob,
 		blobRange,

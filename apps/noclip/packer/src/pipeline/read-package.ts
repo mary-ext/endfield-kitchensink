@@ -25,6 +25,7 @@ import {
 	type PackageManifest,
 } from '@endfield/noclip-format/manifest';
 import type { MaterialTable } from '@endfield/noclip-format/materials';
+import { joinPlanes } from '@endfield/noclip-format/planes';
 import {
 	decodeReflectionProbesTable,
 	type ReflectionProbesTable,
@@ -342,7 +343,17 @@ export class PackedPackage implements AsyncDisposable {
 			await using handle = await open(join(this.dir, info.name));
 			stored = await readRange(handle, info.dataOffset + record.offset, record.length);
 		}
-		return record.codec === BlobCodec.Zstd ? new Uint8Array(zstdDecompressSync(stored)) : stored;
+		switch (record.codec) {
+			case BlobCodec.None: {
+				return stored;
+			}
+			case BlobCodec.Zstd: {
+				return new Uint8Array(zstdDecompressSync(stored));
+			}
+			case BlobCodec.ZstdPlanes: {
+				return joinPlanes(zstdDecompressSync(stored));
+			}
+		}
 	}
 
 	/**

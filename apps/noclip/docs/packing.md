@@ -180,8 +180,8 @@ texture on the next pack. meshes and textures then convert on worker threads:
 - `--zstd-level` (default 19): geometry, instance blocks, terrain height/splat pages.
 - `--texture-zstd-level` (default 9): textures, terrain surface pages, layer textures (main lever on
   cold pack time with minimal size/decode impact).
-- irradiance cells and core JSON tables always use level 9. blobs omit zstd framing when compression
-  doesn't pay ([codec](package-format.md#containers-and-blobs)).
+- irradiance cells always use level 15 and core JSON tables level 9. blobs omit zstd framing when
+  compression doesn't pay ([codec](package-format.md#containers-and-blobs)).
 
 ### pack cache
 

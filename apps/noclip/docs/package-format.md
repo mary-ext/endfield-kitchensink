@@ -77,8 +77,12 @@ range-read blobs without fetching shard JSON headers.
 - **blob identity**: first 128 bits of the SHA-256 of the **stored** (post-codec) bytes as 32
   lowercase hex digits; member path `blobs/[<locality>/]<hash>.<ext>` (`blobPath`). duplicate stored
   bytes share one blob in the archive and locality of first use.
-- **codec** (`BlobCodec`): `0` none, `1` single zstd frame. zstd is kept only when it saves at least
-  1/32 of the bytes ([settings](packing.md#asset-conversion-and-workers)).
+- **codec** (`BlobCodec`): `0` none, `1` single zstd frame, `2` single zstd frame of plane-split
+  bytes. zstd is kept only when it saves at least 1/32 of the bytes
+  ([settings](packing.md#asset-conversion-and-workers)).
+- **plane splitting** (`splitPlanes`): regroups 16-byte records by byte position and delta-codes
+  each plane. irradiance cells use it: map02 samples store at 43% of raw size vs 52% under plain
+  zstd, and undoing it runs at ~1 GB/s in JS.
 - **offsets**: u32 (max 4 GiB per archive).
 - **core offsets**: `ArchiveInfo.dataOffset` is `null` for `core.czar`. readers load the core whole
   and measure core blob offsets from the first member's byte offset. `blobs/…` sorts before all
@@ -265,7 +269,7 @@ ID = array index. `EntryStatus`: `0` ready, `1` pending (`--no-assets`), `2` fai
 ### irradiance cells
 
 every cell whose centre lies in the package—from the base bake and every MapConfig scene-state
-bake—packs as a zstd-compressed decompressed `Irradiance` blob in `irradiance/<x>_<z>-<id>.czar`
+bake—packs as a decompressed `Irradiance` blob (plane-split zstd) in `irradiance/<x>_<z>-<id>.czar`
 (512 m squares), keeping the game's GPU layout
 ([cells and probes](../../../docs/game-data/irradiance.md#cells-and-probes)).
 

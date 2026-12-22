@@ -71,6 +71,8 @@ export const BlobCodec = {
 	None: 0,
 	/** a single zstd frame */
 	Zstd: 1,
+	/** a single zstd frame of bytes filtered by `splitPlanes`: 16-byte records, regrouped by byte position */
+	ZstdPlanes: 2,
 } as const;
 
 export type BlobCodec = (typeof BlobCodec)[keyof typeof BlobCodec];

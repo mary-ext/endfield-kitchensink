@@ -1,6 +1,6 @@
 // the baked irradiance volume: every cell of the scene's base bake and its scene-state bakes becomes a blob
 // in the 512 m irradiance archive over it, listed in tables/irradiance.bin. cells are stored decompressed (the
-// game's GPU layout) and zstd-compressed like other blobs.
+// game's GPU layout) under `BlobCodec.ZstdPlanes`.
 
 import {
 	decodeIrradianceCell,
@@ -31,7 +31,7 @@ import type { PackCache, StepMemo } from '../cache/pack-cache.ts';
 const IRRADIANCE_GROUP = 'A63D7E6A';
 
 /** zstd level of cells: a scene's gigabytes of them are too slow to compress at the blob default */
-const ZSTD_LEVEL = 9;
+const ZSTD_LEVEL = 15;
 
 /** cells decoded and compressed at once; a few past the libuv pool keeps it busy */
 const CELLS_IN_FLIGHT = 8;
@@ -102,6 +102,7 @@ const convertCells = async (
 				{
 					kind: BlobKind.Irradiance,
 					compress: true,
+					planes: true,
 					zstdLevel: ZSTD_LEVEL,
 					stem: cellStem(record.key),
 					locality: null,
@@ -194,6 +195,7 @@ export const packIrradianceRegions = async (
 		const prepared = await store.prepare(region.probes, {
 			kind: BlobKind.Irradiance,
 			compress: true,
+			planes: true,
 			zstdLevel: ZSTD_LEVEL,
 			stem: irradianceStem(centre(0), centre(2)),
 			locality: null,

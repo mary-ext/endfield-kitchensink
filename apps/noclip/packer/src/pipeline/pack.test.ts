@@ -15,6 +15,7 @@ import {
 	DrawRole,
 	type RowPath,
 } from '@endfield/noclip-format/instances';
+import { joinPlanes } from '@endfield/noclip-format/planes';
 import { ContentKind } from '@endfield/noclip-format/tree';
 
 import { openArchive } from '@mary-ext/czar';
@@ -488,6 +489,16 @@ describe('BlobStore', () => {
 			assert.equal(store.commit(await store.prepare(noise, options)), 0);
 			assert.equal(early.meta.codec, BlobCodec.None);
 			assert.equal(late.meta.codec, BlobCodec.Zstd);
+
+			// 16-byte records counting up: regrouped, they shrink further. noise is stored unfiltered
+			const records = Uint8Array.from({ length: 4096 }, (_, i) => (i % 16) * 37 + Math.floor(i / 16) * 3);
+			const plain = await store.prepare(records, options);
+			const planes = await store.prepare(records, { ...options, planes: true });
+			assert.equal(planes.meta.codec, BlobCodec.ZstdPlanes);
+			assert.ok(planes.meta.length < plain.meta.length);
+			const stored = await readFile(store.dir.path(planes.meta.hash));
+			assert.deepEqual(joinPlanes(zstdDecompressSync(stored)), records);
+			assert.deepEqual((await store.prepare(noise, { ...options, planes: true })).meta, early.meta);
 		} finally {
 			await rm(dir, { recursive: true, force: true });
 		}

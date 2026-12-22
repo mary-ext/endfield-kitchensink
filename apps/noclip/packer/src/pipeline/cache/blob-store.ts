@@ -9,8 +9,9 @@ import { ignoreMissing } from '@endfield/install/util/errors';
 import { mapPool } from '@endfield/install/util/pool';
 import { zstd } from '@endfield/install/util/zstd';
 import type { BlobRecord } from '@endfield/noclip-format/blob-table';
-import { blobPath, type BlobKind } from '@endfield/noclip-format/blobs';
+import { BlobCodec, blobPath, type BlobKind } from '@endfield/noclip-format/blobs';
 import { ARCHIVE_ID_LENGTH, archiveName } from '@endfield/noclip-format/manifest';
+import { splitPlanes } from '@endfield/noclip-format/planes';
 import type { TileKey } from '@endfield/noclip-format/tiles';
 
 import { mapDefined } from '@mary-ext/array-fns';
@@ -57,6 +58,8 @@ export const tileLocality = (tile: TileKey): string => {
 export interface PutOptions extends BlobPlacement {
 	/** offer a zstd frame; {@link storedBlob} keeps it only when it pays */
 	compress: boolean;
+	/** the bytes are 16-byte records, which compress better regrouped (`BlobCodec.ZstdPlanes`) */
+	planes?: boolean;
 	/** zstd level for this blob, instead of the store's */
 	zstdLevel?: number;
 	/**
@@ -218,12 +221,18 @@ export class BlobStore {
 		}
 		// compression dominates a warm pack's instance blocks, which mostly come out as they did last time
 		const level = options.zstdLevel ?? this.#level;
-		const key = options.stepMemo === true ? undefined : this.#memo?.storedKey(raw, level);
+		const planes = options.planes === true;
+		const data = planes ? splitPlanes(raw) : raw;
+		const key = options.stepMemo === true ? undefined : this.#memo?.storedKey(data, level);
 		const remembered = key === undefined ? undefined : await this.#memo?.recallStored(key);
 		if (remembered !== undefined) {
 			return { meta: remembered, options: placement };
 		}
-		const { meta, stored } = storedBlob(raw, await this.#compress(raw, level));
+		const { meta, stored } = storedBlob(
+			raw,
+			await this.#compress(data, level),
+			planes ? BlobCodec.ZstdPlanes : BlobCodec.Zstd,
+		);
 		await this.dir.write(meta.hash, stored);
 		if (key !== undefined) {
 			await this.#memo?.rememberStored(key, meta);
