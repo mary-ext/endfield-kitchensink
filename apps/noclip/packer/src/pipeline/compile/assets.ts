@@ -103,6 +103,8 @@ export interface AssetConversionInput {
 	geometryZstdLevel: number;
 	/** zstd level for texture blobs */
 	textureZstdLevel: number;
+	/** recode BC7 textures with `BlobCodec.Bc7` */
+	recodeBc7: boolean;
 	/** optional max packed texture edge in texels (omits top mip piece blobs) */
 	maxTextureSize?: number | null;
 	/** materials decoded at once */
@@ -1084,7 +1086,12 @@ const startTextureJobs = (
 		inFlight,
 		(object) =>
 			jobs.run(
-				{ kind: 'texture', locator: object.locator, zstdLevel: input.textureZstdLevel },
+				{
+					kind: 'texture',
+					locator: object.locator,
+					zstdLevel: input.textureZstdLevel,
+					recodeBc7: input.recodeBc7,
+				},
 				object.locator.bundleIndex,
 			),
 		(result, object) => {

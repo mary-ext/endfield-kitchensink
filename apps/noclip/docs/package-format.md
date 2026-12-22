@@ -78,8 +78,8 @@ range-read blobs without fetching shard JSON headers.
   lowercase hex digits; member path `blobs/[<locality>/]<hash>.<ext>` (`blobPath`). duplicate stored
   bytes share one blob in the archive and locality of first use.
 - **codec** (`BlobCodec`): `0` none, `1` single zstd frame, `2` single zstd frame of plane-split
-  bytes. zstd is kept only when it saves at least 1/32 of the bytes
-  ([settings](packing.md#asset-conversion-and-workers)).
+  bytes, `3` recoded BC7 ([recoded BC7](#recoded-bc7)). zstd is kept only when it saves at least
+  1/32 of the bytes ([settings](packing.md#asset-conversion-and-workers)).
 - **plane splitting** (`splitPlanes`): regroups 16-byte records by byte position and delta-codes
   each plane. irradiance cells use it: map02 samples store at 43% of raw size vs 52% under plain
   zstd, and undoing it runs at ~1 GB/s in JS.
@@ -434,6 +434,31 @@ texture splits into pieces:
 within each piece, levels run largest-first in `writeTexture` order across all layers, faces, and
 depth slices (`textureLevelLayout` computes sizes, `bytesPerRow`, `rowsPerImage`). textures with
 identical shape, format, sampler, and texels share one entry.
+
+#### recoded BC7
+
+`pack --texture-codec bc7` stores BC7 pieces under `BlobCodec.Bc7` where that saves at least 3% over
+zstd. `apps/noclip/bc7` parses each block into its fields and codes them with rANS, restoring every
+bit:
+
+- **endpoints**: residuals of a linear predictor over the neighbouring blocks and the channels
+  already coded.
+- **weights**: by where the texels left, above, and across fall on the block's own endpoint line.
+- **distributions**: from three trained profiles shipped with the codec; each blob names the one
+  that fits it best and refits the tables where its own frequencies pay for themselves.
+
+blob layout is in [`native/blob.h`](../bc7/native/blob.h). profiles and contexts are part of the
+format: changing either makes existing recoded packages unreadable, and bumps `BC7_FEATURE`, which
+those packages list in `requiredFeatures`.
+
+on map02, textures take 9.23 GB instead of 11.80 GB (package 11.1 GB instead of 13.7 GB). a warm
+worker decodes ~70 MB/s of blocks (Node's zstd: ~670 MB/s), so teleports settle 7–12% sooner at
+100–300 Mbit/s and up to 0.6 s later from local disk.
+
+what didn't help: zstd dictionaries (~13 MB over the whole package, and textures grew), profiles
+trained per package (worse than shared ones), more than three profiles, and per-blob predictor
+coefficients (0.3% of raw size). fully adaptive tables save ~1% of raw size more but decoded four
+times slower.
 
 ## JSON tables
 

@@ -89,6 +89,10 @@ is float, in which case both become `float32x2`. a mesh without UV1 aliases UV0.
 zstd decompression uses WASM (~10× faster than JS on textures) and verifies decoded length to catch
 short frames.
 
+[recoded BC7](../package-format.md#recoded-bc7) needs its own WASM decoder and tables. a worker
+fetches them (~120 KB compressed) on its first such request, holding later messages back so they
+stay in order.
+
 ## URL parameters
 
 | parameter | meaning                                                                                                                    |

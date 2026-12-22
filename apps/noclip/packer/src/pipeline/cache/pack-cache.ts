@@ -31,6 +31,7 @@ const WORKSPACE_PACKAGE_DIRS: Record<string, string> = {
 	formats: 'packages/formats',
 	install: 'packages/install',
 	cli: 'packages/cli',
+	'noclip-bc7': 'apps/noclip/bc7',
 	'noclip-format': 'apps/noclip/format',
 	'noclip-packer': 'apps/noclip/packer',
 	'noclip-viewer': 'apps/noclip/viewer',

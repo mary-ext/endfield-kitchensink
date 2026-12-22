@@ -48,7 +48,13 @@ export type ConvertJob =
 			vat: VatBake | null;
 			zstdLevel: number;
 	  }
-	| { kind: 'texture'; locator: ObjectLocator; zstdLevel: number };
+	| {
+			kind: 'texture';
+			locator: ObjectLocator;
+			zstdLevel: number;
+			/** recode BC7 pieces with `BlobCodec.Bc7` where that beats zstd */
+			recodeBc7: boolean;
+	  };
 
 /** a converted asset; its blobs are in the blob directory */
 export type ConvertOutput =

@@ -10,6 +10,7 @@ import { encodeIrradianceTable } from '@endfield/noclip-format/irradiance';
 import { encodeLightsTable } from '@endfield/noclip-format/lights';
 import { encodeLutsTable } from '@endfield/noclip-format/luts';
 import {
+	BC7_FEATURE,
 	CORE_ARCHIVE,
 	CORE_PATHS,
 	type FireSeedInfo,
@@ -64,6 +65,8 @@ export interface PackOptions extends SceneSelection {
 	zstdLevel: number;
 	/** zstd level of textures, terrain surface pages and layer textures */
 	textureZstdLevel: number;
+	/** recode BC7 textures with `BlobCodec.Bc7`: smaller than zstd, slower to decode */
+	recodeBc7: boolean;
 	/** optional max packed texture edge in texels (drops top mip pieces; reuses full cache) */
 	maxTextureSize?: number | null;
 	/** convert geometry, materials and textures; without, their table entries stay `pending` */
@@ -395,6 +398,7 @@ export const packScene = async (context: Context, options: PackOptions): Promise
 				archives: layout.assets,
 				geometryZstdLevel: options.zstdLevel,
 				textureZstdLevel: options.textureZstdLevel,
+				recodeBc7: options.recodeBc7,
 				maxTextureSize: options.maxTextureSize ?? null,
 				materialConcurrency: MATERIAL_CONCURRENCY,
 				log: options.log,
@@ -494,7 +498,7 @@ export const packScene = async (context: Context, options: PackOptions): Promise
 				version: PACKAGE_VERSION,
 				minReaderVersion: PACKAGE_VERSION,
 				features: options.maxTextureSize ? ['lite-textures'] : [],
-				requiredFeatures: [],
+				requiredFeatures: options.recodeBc7 ? [BC7_FEATURE] : [],
 				source: scene.source,
 				scene: { id: scene.id, name: scene.names.get(scene.id) ?? null },
 				subset: scene.subset.info,

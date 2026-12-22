@@ -17,6 +17,7 @@ import { decodeIrradianceTable, type IrradianceTable } from '@endfield/noclip-fo
 import { decodeLightsTable, type LightsTable } from '@endfield/noclip-format/lights';
 import { decodeLutsTable, type LutsTable } from '@endfield/noclip-format/luts';
 import {
+	BC7_FEATURE,
 	CORE_ARCHIVE,
 	CORE_ARCHIVE_INDEX,
 	CORE_PATHS,
@@ -137,7 +138,7 @@ export const openViewerPackage = async (
 
 	let manifest: PackageManifest;
 	try {
-		manifest = validateManifest(await json(CORE_PATHS.manifest));
+		manifest = validateManifest(await json(CORE_PATHS.manifest), new Set([BC7_FEATURE]));
 	} catch (error) {
 		throw new PackageError(error instanceof Error ? error.message : String(error));
 	}

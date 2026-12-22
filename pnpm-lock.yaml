@@ -49,6 +49,9 @@ importers:
       '@endfield/install':
         specifier: workspace:*
         version: link:../../../packages/install
+      '@endfield/noclip-bc7':
+        specifier: workspace:*
+        version: link:../bc7
       '@endfield/noclip-format':
         specifier: workspace:*
         version: link:../format
@@ -73,6 +76,9 @@ importers:
 
   apps/noclip/viewer:
     dependencies:
+      '@endfield/noclip-bc7':
+        specifier: workspace:*
+        version: link:../bc7
       '@endfield/noclip-format':
         specifier: workspace:*
         version: link:../format

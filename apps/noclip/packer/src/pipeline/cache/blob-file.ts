@@ -91,14 +91,37 @@ export const storeCompressed = async (
 	zstdLevel: number,
 	compress: (data: Uint8Array, level: number) => Uint8Array,
 ): Promise<BlobMeta> => {
-	const key = memos === null ? null : storedBlobKey(raw, zstdLevel);
+	return storeMemoized(
+		blobs,
+		memos,
+		() => storedBlobKey(raw, zstdLevel),
+		() => storedBlob(raw, compress(raw, zstdLevel)),
+	);
+};
+
+/**
+ * writes a blob's stored form into `blobs`, or reuses the one `memos` remembers
+ *
+ * @param blobs blob directory for stored bytes
+ * @param memos optional lookup of stored forms
+ * @param keyOf returns the key of everything that decides the stored form; only called with `memos`
+ * @param encode makes the stored form on a miss
+ * @returns stored blob metadata
+ */
+export const storeMemoized = async (
+	blobs: BlobDir,
+	memos: StoredBlobLookup | null,
+	keyOf: () => string,
+	encode: () => ReturnType<typeof storedBlob> | Promise<ReturnType<typeof storedBlob>>,
+): Promise<BlobMeta> => {
+	const key = memos === null ? null : keyOf();
 	if (memos !== null && key !== null) {
 		const cached = memos.get(key);
 		if (cached !== undefined && (await blobs.has(cached.hash))) {
 			return cached;
 		}
 	}
-	const { meta, stored } = storedBlob(raw, compress(raw, zstdLevel));
+	const { meta, stored } = await encode();
 	await blobs.write(meta.hash, stored);
 	if (memos !== null && key !== null) {
 		memos.set(key, meta);

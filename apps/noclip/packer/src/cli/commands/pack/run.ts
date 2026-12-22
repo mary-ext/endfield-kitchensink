@@ -108,6 +108,7 @@ export const runPack = async (args: PackArgs): Promise<void> => {
 					bounds: target.bounds,
 					zstdLevel: args.zstdLevel,
 					textureZstdLevel: args.textureZstdLevel,
+					recodeBc7: args.textureCodec === 'bc7',
 					maxTextureSize: args.maxTextureSize ?? target.maxTextureSize ?? null,
 					jobs: args.jobs,
 					cacheDir,

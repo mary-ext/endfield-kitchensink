@@ -7,7 +7,7 @@ import { message } from '@optique/core/message';
 import { map, optional, withDefault } from '@optique/core/modifiers';
 import type { InferValue } from '@optique/core/parser';
 import { argument, constant, flag, option } from '@optique/core/primitives';
-import { integer, string } from '@optique/core/valueparser';
+import { choice, integer, string } from '@optique/core/valueparser';
 
 /**
  * default worker count at most; each worker holds roughly 150–200 MB of its own catalogs and caches (the
@@ -65,6 +65,12 @@ export const packParser = merge(
 				description: message`zstd compression level for texture blobs (1–22)`,
 			}),
 			9,
+		),
+		textureCodec: withDefault(
+			option('--texture-codec', choice(['zstd', 'bc7'] as const, { metavar: 'CODEC' }), {
+				description: message`codec of BC7 textures: ${'zstd'} (fast to load from disk) or ${'bc7'} (about a fifth smaller)`,
+			}),
+			'zstd',
 		),
 		jobs: withDefault(
 			option('--jobs', integer({ min: 1, metavar: 'N' }), {

@@ -180,6 +180,9 @@ texture on the next pack. meshes and textures then convert on worker threads:
 - `--zstd-level` (default 19): geometry, instance blocks, terrain height/splat pages.
 - `--texture-zstd-level` (default 9): textures, terrain surface pages, layer textures (main lever on
   cold pack time with minimal size/decode impact).
+- `--texture-codec` (default `zstd`): `bc7` [recodes BC7 textures](package-format.md#recoded-bc7),
+  about a fifth smaller but slower to decode; meant for packages served over a network. a cold map02
+  pack takes ~6 min instead of ~3.5.
 - irradiance cells always use level 15 and core JSON tables level 9. blobs omit zstd framing when
   compression doesn't pay ([codec](package-format.md#containers-and-blobs)).
 

@@ -11,6 +11,7 @@
 		"@endfield/cli": "workspace:*",
 		"@endfield/formats": "workspace:*",
 		"@endfield/install": "workspace:*",
+		"@endfield/noclip-bc7": "workspace:*",
 		"@endfield/noclip-format": "workspace:*",
 		"@mary-ext/array-fns": "^0.1.0",
 		"@mary-ext/czar": "^0.1.2",

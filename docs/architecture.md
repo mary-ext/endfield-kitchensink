@@ -58,8 +58,8 @@ dependencies are one-way:
 
 - `install → formats`
 - `cli → install, formats`
-- `noclip-packer → cli, install, formats, noclip-format`
-- `noclip-viewer → noclip-format`
+- `noclip-packer → cli, install, formats, noclip-format, noclip-bc7`
+- `noclip-viewer → noclip-format, noclip-bc7`
 
 ### noclip data flow
 

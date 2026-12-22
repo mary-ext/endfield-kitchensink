@@ -3,6 +3,8 @@ import { join } from 'node:path';
 import { zstdDecompressSync } from 'node:zlib';
 
 import { mapPool } from '@endfield/install/util/pool';
+import type { Bc7Codec } from '@endfield/noclip-bc7/codec';
+import { openBc7Codec } from '@endfield/noclip-bc7/node';
 import { type AssembliesTable, decodeAssembliesTable } from '@endfield/noclip-format/assemblies';
 import { decodeBlobTable, type BlobRecord } from '@endfield/noclip-format/blob-table';
 import { BlobCodec, BlobKind } from '@endfield/noclip-format/blobs';
@@ -72,6 +74,7 @@ export class PackedPackage implements AsyncDisposable {
 	#reflectionProbes: Promise<ReflectionProbesTable> | undefined;
 	#luts: Promise<LutsTable> | undefined;
 	#irradiance: Promise<IrradianceTable> | undefined;
+	#bc7: Promise<Bc7Codec> | undefined;
 
 	private constructor(
 		dir: string,
@@ -352,6 +355,9 @@ export class PackedPackage implements AsyncDisposable {
 			}
 			case BlobCodec.ZstdPlanes: {
 				return joinPlanes(zstdDecompressSync(stored));
+			}
+			case BlobCodec.Bc7: {
+				return (await (this.#bc7 ??= openBc7Codec())).decode(stored, record.rawLength);
 			}
 		}
 	}

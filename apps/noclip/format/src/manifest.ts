@@ -118,6 +118,12 @@ export interface PlaceInfo {
 }
 
 /**
+ * the `requiredFeatures` tag of packages holding `BlobCodec.Bc7` blobs. its number changes with the codec's
+ * profiles or contexts, which older blobs can't be read with
+ */
+export const BC7_FEATURE = 'bc7-1';
+
+/**
  * validates a parsed manifest object's format, version, minReaderVersion, and requiredFeatures
  *
  * @param value parsed JSON from `manifest.json.zst`

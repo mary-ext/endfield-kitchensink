@@ -73,6 +73,8 @@ export const BlobCodec = {
 	Zstd: 1,
 	/** a single zstd frame of bytes filtered by `splitPlanes`: 16-byte records, regrouped by byte position */
 	ZstdPlanes: 2,
+	/** a piece of a BC7 texture, recoded by the `noclip-bc7` package */
+	Bc7: 3,
 } as const;
 
 export type BlobCodec = (typeof BlobCodec)[keyof typeof BlobCodec];

@@ -1,3 +1,4 @@
+import { Bc7Codec } from '@endfield/noclip-bc7/codec';
 import { AnimationKind, decodeAnimationBlob } from '@endfield/noclip-format/animation';
 import { BlobCodec } from '@endfield/noclip-format/blobs';
 import { decodeFoliageBlock } from '@endfield/noclip-format/foliage';
@@ -21,6 +22,7 @@ import { buildFoliageRows } from '../content/foliage-rows.ts';
 import { buildInstanceRows } from '../content/instance-rows.ts';
 import { buildRowBounds } from '../content/row-groups.ts';
 
+import { loadBc7Codec } from './bc7.ts';
 import { undoCodec } from './blob-codec.ts';
 import type {
 	DecodedGeometry,
@@ -51,6 +53,12 @@ const unwrap = (request: DecodeRequest): Unwrapped => {
 		throw new Error(`decode request reads buffer ${request.buffer}, which this worker doesn't hold`);
 	}
 	const stored = new Uint8Array(data, request.offset, request.length);
+	if (request.codec === BlobCodec.Bc7) {
+		if (!(bc7 instanceof Bc7Codec)) {
+			throw new Error('the BC7 codec failed to load', { cause: bc7 });
+		}
+		return { raw: bc7.decode(stored, request.rawLength), owned: true };
+	}
 	return {
 		raw: undoCodec(stored, request.codec, request.rawLength),
 		owned: request.codec !== BlobCodec.None || request.last,
@@ -65,8 +73,26 @@ const ownBuffer = (bytes: Uint8Array<ArrayBuffer>): ArrayBuffer => {
 	return bytes.slice().buffer;
 };
 
-/** the decoders compile their wasm asynchronously; requests wait for it */
-const wasmReady = Promise.all([MeshoptDecoder.ready, zstdReady]);
+/** the decoders compile their wasm asynchronously; messages wait for it */
+let ready: Promise<unknown> = Promise.all([MeshoptDecoder.ready, zstdReady]);
+
+/** the codec, or why its last load failed */
+let bc7: Bc7Codec | 'loading' | Error | null = null;
+
+/** fetches the BC7 codec ahead of the first request that needs it, holding later messages back with it */
+const requestBc7 = (): void => {
+	bc7 = 'loading';
+	const loading = loadBc7Codec().then(
+		(codec) => {
+			bc7 = codec;
+		},
+		// the requests waiting for it fail with this; the next one after them tries again
+		(error: unknown) => {
+			bc7 = error instanceof Error ? error : new Error(String(error));
+		},
+	);
+	ready = Promise.all([ready, loading]);
+};
 
 const findStream = (blob: GeometryBlob, attribute: number): GeometryStream | undefined => {
 	return blob.streams.find((candidate) => candidate.attribute === attribute);
@@ -532,8 +558,13 @@ let chainIndex = new Map<bigint, number>();
 
 self.addEventListener('message', async (event: MessageEvent<WorkerMessage>) => {
 	const message = event.data;
+	if (message.type === 'decode' && message.request.codec === BlobCodec.Bc7) {
+		if (bc7 === null || bc7 instanceof Error) {
+			requestBc7();
+		}
+	}
 	// every message waits, so they're handled in the order they came
-	await wasmReady;
+	await ready;
 	switch (message.type) {
 		case 'chains': {
 			const next = new Map<bigint, number>();
