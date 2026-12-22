@@ -1,11 +1,42 @@
-import { readdir, rename, rm } from 'node:fs/promises';
+import { readdir, rename, rm, stat } from 'node:fs/promises';
 import { basename, dirname, join, resolve as resolvePath } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
+import { compareStrings } from '@endfield/install/util/compare';
 import { ignoreMissing } from '@endfield/install/util/errors';
 import { CORE_ARCHIVE } from '@endfield/noclip-format/manifest';
 
 /** default output directory for packed noclip viewer packages */
 export const DEFAULT_OUT = new URL('../../../viewer/out/', import.meta.url);
+
+/**
+ * resolves the directory holding packages
+ *
+ * @param dir a directory given on the command line
+ * @returns its absolute path, or {@link DEFAULT_OUT}'s without one
+ */
+export const outRootOf = (dir: string | undefined): string =>
+	dir === undefined ? fileURLToPath(DEFAULT_OUT) : resolvePath(dir);
+
+/**
+ * lists the packages in a directory
+ *
+ * @param root a directory of packages
+ * @returns the names of the directories in it that hold one, sorted
+ */
+export const listPackages = async (root: string): Promise<string[]> => {
+	const entries = await ignoreMissing(readdir(root, { withFileTypes: true }), []);
+	const names = await Promise.all(
+		entries.map(async (entry) => {
+			if (!entry.isDirectory() || entry.name.startsWith('.')) {
+				return [];
+			}
+			const core = await ignoreMissing(stat(join(root, entry.name, CORE_ARCHIVE)), undefined);
+			return core === undefined ? [] : [entry.name];
+		}),
+	);
+	return names.flat().toSorted(compareStrings);
+};
 
 /**
  * files and directories a package consists of; only these are removed when replacing a package. macOS Finder

@@ -1,15 +1,14 @@
-import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { compareStrings } from '@endfield/install/util/compare';
 import { ignoreMissing } from '@endfield/install/util/errors';
 
 import { DEBUG_DIR, STAND_INS_FILE, type StandInReport } from '../../../pipeline/debug.ts';
+import { listPackages, outRootOf } from '../../../pipeline/output-dir.ts';
 import { PackedPackage } from '../../../pipeline/read-package.ts';
 
 import type { DebugAssetsFile } from './assets.ts';
 import type { AuditSubArgs } from './parser.ts';
-import { outRootOf, readOptionalJson } from './shared.ts';
+import { readOptionalJson } from './shared.ts';
 import type { DebugWaterFile } from './water.ts';
 
 /**
@@ -48,14 +47,8 @@ const auditList = async (
 	if (options.has !== undefined && !HAS_FILTERS.has(options.has)) {
 		throw new Error(`--has must be one of ${[...HAS_FILTERS].join(', ')}`);
 	}
-	const entries = await ignoreMissing(readdir(outRoot, { withFileTypes: true }), []);
-	const dirs = entries
-		.filter((entry) => entry.isDirectory() && !entry.name.startsWith('.'))
-		.map((entry) => entry.name)
-		.toSorted(compareStrings);
-
 	const rows: PackageSummary[] = [];
-	for (const name of dirs) {
+	for (const name of await listPackages(outRoot)) {
 		const dir = join(outRoot, name);
 		// oxlint-disable-next-line no-await-in-loop -- few packed directories, keeps handle count low
 		const pkg = await ignoreMissing(PackedPackage.open(dir), null);

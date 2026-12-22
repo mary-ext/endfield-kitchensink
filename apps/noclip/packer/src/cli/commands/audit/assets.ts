@@ -4,12 +4,12 @@ import { matchesWhere, type WherePredicate } from '@endfield/cli/query';
 import type { Bounds } from '@endfield/noclip-format/values';
 
 import { DEBUG_DIR } from '../../../pipeline/debug.ts';
+import { outRootOf } from '../../../pipeline/output-dir.ts';
 import { PackedPackage } from '../../../pipeline/read-package.ts';
 
 import type { AuditSubArgs } from './parser.ts';
 import {
 	listPackedDirs,
-	outRootOf,
 	packageDirsOf,
 	projectAuditRows,
 	readDebugJson,

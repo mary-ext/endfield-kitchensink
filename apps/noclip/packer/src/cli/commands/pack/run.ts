@@ -1,16 +1,14 @@
-import { readdir } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { withContext } from '@endfield/install/context';
-import { compareNumbers, compareStrings } from '@endfield/install/util/compare';
-import { ignoreMissing } from '@endfield/install/util/errors';
+import { compareNumbers } from '@endfield/install/util/compare';
 import { CORE_ARCHIVE } from '@endfield/noclip-format/manifest';
 import type { Rect } from '@endfield/noclip-format/values';
 
 import { definite, mapDefined } from '@mary-ext/array-fns';
 
-import { DEFAULT_OUT } from '../../../pipeline/output-dir.ts';
+import { DEFAULT_OUT, listPackages, outRootOf } from '../../../pipeline/output-dir.ts';
 import { packScene } from '../../../pipeline/pack.ts';
 import { PackedPackage } from '../../../pipeline/read-package.ts';
 import type { PackReport } from '../../../pipeline/report.ts';
@@ -27,19 +25,11 @@ interface PackTarget {
 }
 
 const discoverExistingPackages = async (outRoot: string): Promise<PackTarget[]> => {
-	const entries = await ignoreMissing(readdir(outRoot, { withFileTypes: true }), []);
-	const dirs = entries
-		.filter((entry) => entry.isDirectory() && !entry.name.startsWith('.'))
-		.map((entry) => entry.name)
-		.toSorted(compareStrings);
 	const targets: PackTarget[] = [];
-	for (const name of dirs) {
+	for (const name of await listPackages(outRoot)) {
 		const outDir = join(outRoot, name);
 		// oxlint-disable-next-line no-await-in-loop -- opens manifests sequentially to keep fd count low
-		const pkg = await ignoreMissing(PackedPackage.open(outDir), null);
-		if (pkg === null) {
-			continue;
-		}
+		const pkg = await PackedPackage.open(outDir);
 		try {
 			targets.push({
 				scene: pkg.manifest.scene.id,
@@ -67,7 +57,7 @@ export const runPack = async (args: PackArgs): Promise<void> => {
 
 	let targets: PackTarget[];
 	if (args.existing) {
-		const outRoot = args.output === undefined ? fileURLToPath(DEFAULT_OUT) : resolve(args.output);
+		const outRoot = outRootOf(args.output);
 		targets = await discoverExistingPackages(outRoot);
 		if (targets.length === 0) {
 			throw new Error(`no packed packages found in ${outRoot}`);

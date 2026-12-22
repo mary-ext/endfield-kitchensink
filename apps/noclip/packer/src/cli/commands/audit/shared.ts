@@ -1,4 +1,4 @@
-import { readdir, readFile } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -7,8 +7,7 @@ import { compareStrings } from '@endfield/install/util/compare';
 import { ignoreMissing } from '@endfield/install/util/errors';
 
 import { DEBUG_DIR } from '../../../pipeline/debug.ts';
-import { DEFAULT_OUT } from '../../../pipeline/output-dir.ts';
-import { PackedPackage } from '../../../pipeline/read-package.ts';
+import { DEFAULT_OUT, listPackages } from '../../../pipeline/output-dir.ts';
 
 /** reads a JSON file or returns `null` if it does not exist */
 export const readOptionalJson = async <T>(path: string): Promise<T | null> => {
@@ -19,9 +18,6 @@ export const readOptionalJson = async <T>(path: string): Promise<T | null> => {
 	const parsed: T = JSON.parse(raw);
 	return parsed;
 };
-
-/** resolves the root output directory (default `out/`) */
-export const outRootOf = (dir: string | undefined): string => dir ?? fileURLToPath(DEFAULT_OUT);
 
 /** resolves a single package directory and its debug directory */
 export const packageDirsOf = (
@@ -77,22 +73,5 @@ export const tallyBy = <T>(
 };
 
 /** lists packed package directories under `outRoot` */
-export const listPackedDirs = async (outRoot: string): Promise<{ name: string; dir: string }[]> => {
-	const entries = await ignoreMissing(readdir(outRoot, { withFileTypes: true }), []);
-	const names = entries
-		.filter((entry) => entry.isDirectory() && !entry.name.startsWith('.'))
-		.map((entry) => entry.name)
-		.toSorted(compareStrings);
-	const out: { name: string; dir: string }[] = [];
-	for (const name of names) {
-		const dir = join(outRoot, name);
-		// oxlint-disable-next-line no-await-in-loop -- few packed directories
-		const pkg = await ignoreMissing(PackedPackage.open(dir), null);
-		if (pkg !== null) {
-			// oxlint-disable-next-line no-await-in-loop -- paired with open above
-			await pkg[Symbol.asyncDispose]();
-			out.push({ name, dir });
-		}
-	}
-	return out;
-};
+export const listPackedDirs = async (outRoot: string): Promise<{ name: string; dir: string }[]> =>
+	(await listPackages(outRoot)).map((name) => ({ name, dir: join(outRoot, name) }));

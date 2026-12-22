@@ -3,11 +3,11 @@ import { join } from 'node:path';
 import { matchesWhere, type WherePredicate } from '@endfield/cli/query';
 
 import { DEBUG_DIR, STAND_INS_FILE, type StandInReport } from '../../../pipeline/debug.ts';
+import { outRootOf } from '../../../pipeline/output-dir.ts';
 
 import type { AuditSubArgs } from './parser.ts';
 import {
 	listPackedDirs,
-	outRootOf,
 	packageDirsOf,
 	projectAuditRows,
 	readDebugJson,
