@@ -1,8 +1,6 @@
 import { hash as cryptoHash } from 'node:crypto';
-import { constants } from 'node:fs';
-import { copyFile, link, mkdir, open, readFile, stat, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import { crc32 } from 'node:zlib';
 
 import { compareStrings } from '@endfield/install/util/compare';
 import { ignoreMissing } from '@endfield/install/util/errors';
@@ -10,13 +8,19 @@ import { mapPool } from '@endfield/install/util/pool';
 import { zstd } from '@endfield/install/util/zstd';
 import type { BlobRecord } from '@endfield/noclip-format/blob-table';
 import { BlobCodec, blobPath, type BlobKind } from '@endfield/noclip-format/blobs';
-import { ARCHIVE_ID_LENGTH, archiveName } from '@endfield/noclip-format/manifest';
 import { splitPlanes } from '@endfield/noclip-format/planes';
 import type { TileKey } from '@endfield/noclip-format/tiles';
 
 import { mapDefined } from '@mary-ext/array-fns';
 import { type ArchivePlan, planArchive } from '@mary-ext/czar';
 
+import {
+	type ArchiveMember,
+	encodeMembers,
+	plannedName,
+	reuseFile,
+	writePlannedArchive,
+} from './archive-file.ts';
 import { type BlobDir, type BlobMeta, storedBlob } from './blob-file.ts';
 import type { PackCache } from './pack-cache.ts';
 
@@ -81,12 +85,6 @@ export interface PreparedBlob {
 
 /** a blob as the store tracks it */
 interface StoredBlob extends BlobMeta, BlobPlacement {}
-
-/** a non-blob member of the core archive (manifest, tables) */
-export interface ArchiveMember {
-	path: string;
-	data: Uint8Array;
-}
 
 /** a written archive */
 export interface WrittenArchive {
@@ -348,7 +346,7 @@ export class BlobStore {
 					return describe(true);
 				}
 			}
-			await writePlannedArchive(target, plan, (index) => this.#blobPath(index));
+			await writePlannedArchive(target, plan, ({ index }) => readFile(this.#blobPath(index)));
 			return describe(false);
 		});
 		return new Map(written.map((archive) => [archive.name, archive]));
@@ -379,14 +377,7 @@ export class BlobStore {
 			}),
 		);
 		const files = [...blobs, ...members];
-		const plan = planArchive(
-			files.map(({ path, data }) => ({ path, size: data.length, crc32: crc32(data), data })),
-		);
-		const archive = new Uint8Array(plan.size);
-		archive.set(plan.head, 0);
-		for (const segment of plan.segments) {
-			archive.set(segment.source.data, segment.position);
-		}
+		const { archive, plan } = encodeMembers(files);
 		await writeFile(join(outDir, this.#core), archive);
 		return { ...archiveSizes(this.#core, plan, files.length), stem: this.#core, reused: false };
 	}
@@ -405,10 +396,7 @@ export class BlobStore {
 			const parts = stem === this.#core ? new Map([[null, indices]]) : this.#split(indices);
 			for (const [part, members] of parts) {
 				const plan = this.#plan(members);
-				const name =
-					stem === this.#core
-						? stem
-						: archiveName(stem, part, cryptoHash('sha256', plan.head, 'hex').slice(0, ARCHIVE_ID_LENGTH));
+				const name = stem === this.#core ? stem : plannedName(stem, part, plan);
 				archives.set(name, { name, stem, plan, members: members.length });
 				for (const index of members) {
 					// empty blobs have no segment; their offset is never read
@@ -467,103 +455,6 @@ export class BlobStore {
 		return this.dir.path(this.#blobs[index].hash);
 	}
 }
-
-/**
- * puts an archive the previous package already has into the new one. archives are never written after they're
- * made, so a hard link shares the bytes without copying them on any file system; where linking fails (another
- * device), a copy-on-write clone where the file system has them, else a plain copy
- *
- * @param source the previous package's archive
- * @param target where the new package's goes
- */
-const reuseFile = async (source: string, target: string): Promise<void> => {
-	try {
-		await link(source, target);
-	} catch {
-		await copyFile(source, target, constants.COPYFILE_FICLONE);
-	}
-};
-
-/** staging buffer size for writing planned archives */
-const ARCHIVE_WRITE_BUFFER = 4 * 1024 * 1024;
-
-/** writes a planned archive directly to disk with buffered writes, avoiding per-blob stream overhead */
-const writePlannedArchive = async (
-	target: string,
-	plan: ArchivePlan<BlobSource>,
-	blobPathOf: (index: number) => string,
-): Promise<void> => {
-	await using handle = await open(target, 'w');
-	const buffer = new Uint8Array(Math.min(ARCHIVE_WRITE_BUFFER, Math.max(4096, plan.size)));
-	let used = 0;
-
-	const writeAll = async (data: Uint8Array): Promise<void> => {
-		let offset = 0;
-		while (offset < data.length) {
-			// oxlint-disable-next-line no-await-in-loop -- finish short writes
-			const { bytesWritten } = await handle.write(data, offset, data.length - offset);
-			offset += bytesWritten;
-		}
-	};
-
-	const flush = async (): Promise<void> => {
-		if (used > 0) {
-			await writeAll(buffer.subarray(0, used));
-			used = 0;
-		}
-	};
-
-	const append = async (data: Uint8Array): Promise<void> => {
-		if (data.length >= buffer.length) {
-			await flush();
-			await writeAll(data);
-			return;
-		}
-		if (used + data.length > buffer.length) {
-			await flush();
-		}
-		buffer.set(data, used);
-		used += data.length;
-	};
-
-	const padZeros = async (count: number): Promise<void> => {
-		let remaining = count;
-		while (remaining > 0) {
-			if (used === buffer.length) {
-				// oxlint-disable-next-line no-await-in-loop -- flush full buffer before zeroing more
-				await flush();
-			}
-			const chunk = Math.min(remaining, buffer.length - used);
-			buffer.fill(0, used, used + chunk);
-			used += chunk;
-			remaining -= chunk;
-		}
-	};
-
-	await append(plan.head);
-	let position = plan.head.length;
-	for (const segment of plan.segments) {
-		if (segment.position > position) {
-			// oxlint-disable-next-line no-await-in-loop -- segments are written in order
-			await padZeros(segment.position - position);
-			position = segment.position;
-		}
-		// oxlint-disable-next-line no-await-in-loop -- sequential archive write
-		const bytes = await readFile(blobPathOf(segment.source.index));
-		if (bytes.length !== segment.source.size) {
-			throw new Error(
-				`blob ${segment.source.path} is ${bytes.length} bytes on disk, planned ${segment.source.size}`,
-			);
-		}
-		// oxlint-disable-next-line no-await-in-loop -- sequential archive write
-		await append(bytes);
-		position += bytes.length;
-	}
-	if (plan.size > position) {
-		await padZeros(plan.size - position);
-	}
-	await flush();
-};
 
 const archiveSizes = <T>(
 	name: string,

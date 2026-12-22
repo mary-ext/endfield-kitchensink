@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 
+import { compareStrings } from '@endfield/install/util/compare';
 import { zstd } from '@endfield/install/util/zstd';
 import { encodeBlobTable } from '@endfield/noclip-format/blob-table';
 import {
@@ -47,6 +48,20 @@ export const jsonTable = (value: unknown): Promise<Uint8Array> => zstd(json(valu
 export const binaryTable = (data: Uint8Array): Promise<Uint8Array> => zstd(data, 9);
 
 /**
+ * hashes what a package holds, for {@link PackageManifest.generation}
+ *
+ * @param members the core's fixed members other than the manifest, in any order
+ * @returns the generation
+ */
+export const generationOf = (members: readonly { path: string; data: Uint8Array }[]): string => {
+	const generation = createHash('sha256');
+	for (const { data } of members.toSorted((a, b) => compareStrings(a.path, b.path))) {
+		generation.update(data);
+	}
+	return generation.digest('hex').slice(0, 32);
+};
+
+/**
  * writes every archive: the stored blobs' archives, then the core with the manifest, the blob index and the
  * other members. the manifest's generation hashes the members, so a package whose content changed gets a new
  * one
@@ -80,10 +95,6 @@ export const writePackage = async (
 	]);
 	const finished = [blobs, ...members.map(({ path }, i) => ({ path, data: datas[i] }))];
 
-	const generation = createHash('sha256');
-	for (const { data } of finished) {
-		generation.update(data);
-	}
 	const archives = archiveNames.map((name): ArchiveInfo => {
 		if (name === CORE_ARCHIVE) {
 			return { role: 'core', name };
@@ -93,7 +104,7 @@ export const writePackage = async (
 	});
 	const complete: PackageManifest = {
 		...manifest,
-		generation: generation.digest('hex').slice(0, 32),
+		generation: generationOf(finished),
 		archives,
 	};
 	const core = await store.writeCore(dir, [
