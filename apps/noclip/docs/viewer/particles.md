@@ -33,6 +33,15 @@ as an emitter: it culls and streams geometry normally, but submits its live part
 - ignored modules: noise, collision, triggers, lights, by-speed modules, and non-Birth/Death
   sub-emitters (systems play without them).
 
+Photo library v5 carries the single-octave High noise used by Black and Gold's additive billboards.
+The viewer samples the curl of three scrolling 3D Perlin fields in world space and integrates it as
+extra velocity. The authored frequency is 0.5, scroll speed is 0.77 and damping is enabled. Each
+particle draws a fixed strength between 0.01 and 0.1. The viewer assigns a reproducible seed to the
+auto-seeded emitter. Other noise configurations in photo effects are reported as partial. The PC
+player's gradient table and derivative sampling order match Unity 2022.3.62f3. Regression fixtures
+use independent numerical derivatives of the scalar field. Direct in-game trajectory capture remains
+unverified.
+
 ### emission
 
 particles derive deterministically from emission time and hashed random values (emitter position,

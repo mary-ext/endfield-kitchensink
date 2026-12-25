@@ -29,3 +29,20 @@ export const times3ColumnsInto = (
 	out[2] = a[2] * x + b[2] * y + c[2] * z;
 	return out;
 };
+
+/** @returns the inverse of a row-major 3×3, or identity for a singular basis */
+export const inverse3 = (a: readonly number[]): number[] => {
+	const cofactor = [
+		a[4] * a[8] - a[5] * a[7],
+		a[2] * a[7] - a[1] * a[8],
+		a[1] * a[5] - a[2] * a[4],
+		a[5] * a[6] - a[3] * a[8],
+		a[0] * a[8] - a[2] * a[6],
+		a[2] * a[3] - a[0] * a[5],
+		a[3] * a[7] - a[4] * a[6],
+		a[1] * a[6] - a[0] * a[7],
+		a[0] * a[4] - a[1] * a[3],
+	];
+	const det = a[0] * cofactor[0] + a[1] * cofactor[3] + a[2] * cofactor[6];
+	return Math.abs(det) > 1e-20 ? cofactor.map((value) => value / det) : [1, 0, 0, 0, 1, 0, 0, 0, 1];
+};

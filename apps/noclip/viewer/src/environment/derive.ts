@@ -6,6 +6,7 @@
  */
 
 import type { LightConfig } from '@endfield/noclip-format/environment';
+import type { PhotoFilter } from '@endfield/noclip-format/photo-filters';
 import type { Vec3 } from '@endfield/noclip-format/values';
 
 import { linearRgb, rec709Luminance, srgbToLinear } from '../math/color.ts';
@@ -22,6 +23,7 @@ import type {
 	VolumetricFog,
 } from './environment.ts';
 import { autoExposureLook } from './exposure.ts';
+import { photoProfile } from './photo-profile.ts';
 import type {
 	AtmosphereInput,
 	CloudInput,
@@ -351,10 +353,14 @@ const windLook = ({ speed, direction }: WindInput): Environment['wind'] => ({
 
 /**
  * @param profile the level's environment profile, or `null` for the defaults
+ * @param filter optional photography overrides applied after volume blending
  * @returns the renderer's view of it
  */
-export const deriveEnvironment = (profile: EnvironmentInput | null): Environment => {
-	const source = profile ?? DEFAULT_PROFILE;
+export const deriveEnvironment = (
+	profile: EnvironmentInput | null,
+	filter: PhotoFilter | null = null,
+): Environment => {
+	const source = photoProfile(profile ?? DEFAULT_PROFILE, filter);
 	const { light, sky, atmosphere, heightFog, volumetricFog } = source;
 	const intensity = exposedSunIntensity(light);
 	const color = linearRgb(light.directColor);

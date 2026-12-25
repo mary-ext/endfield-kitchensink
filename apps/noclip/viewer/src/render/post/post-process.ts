@@ -1,3 +1,5 @@
+import type { PhotoFilter } from '@endfield/noclip-format/photo-filters';
+
 import type { TgpuRoot } from 'typegpu';
 
 import type { Grading } from '../../environment/color-grading.ts';
@@ -13,6 +15,7 @@ import { AutoExposure } from './auto-exposure.ts';
 import { Bloom } from './bloom.ts';
 import { LensFlares } from './lens-flare.ts';
 import { LightShafts } from './light-shafts.ts';
+import { PhotoParticles } from './photo-particles.ts';
 import { TemporalAA } from './temporal-aa.ts';
 import { Tonemap } from './tonemap.ts';
 
@@ -51,6 +54,8 @@ const sameGrading = (a: Grading, b: Grading): boolean =>
 interface Sized {
 	version: number;
 	historyViews: [GPUTextureView, GPUTextureView];
+	composited: GPUTextureView;
+	depth: GPUTextureView;
 }
 
 /**
@@ -58,6 +63,9 @@ interface Sized {
  * tonemapping to the swapchain
  */
 export class PostProcess {
+	#photoParticles: PhotoParticles | null = null;
+	#createPhotoParticles: () => PhotoParticles;
+	#supportsBC: boolean;
 	#lightShafts: LightShafts;
 	#lensFlares: LensFlares;
 	#taa: TemporalAA;
@@ -90,7 +98,37 @@ export class PostProcess {
 		this.#taa = new TemporalAA(root, pipelines, postUniforms, postHdrFormat);
 		this.#bloom = new Bloom(root, pipelines, postUniforms, sampler, postHdrFormat);
 		this.#tonemap = new Tonemap(root, pipelines, postUniforms, sampler, swapchainFormat);
+		this.#createPhotoParticles = () => new PhotoParticles(root, pipelines);
+		this.#supportsBC = root.device.features.has('texture-compression-bc');
 		this.#environment = environment;
+	}
+
+	/**
+	 * @param filter selected look
+	 * @param strength contribution of the look's LUT
+	 */
+	setPhotoLut(filter: PhotoFilter | null, strength: number): void {
+		if ((filter?.lut || filter?.effects?.length) && !this.#supportsBC) {
+			throw new Error('this photography filter requires BC texture support');
+		}
+		this.#tonemap.setPhotoLut(filter, strength);
+	}
+
+	/**
+	 * @param filter selected look
+	 * @param camera the camera pose used to anchor photo effects
+	 * @param time the current animation clock
+	 */
+	setPhotoEffects(filter: PhotoFilter | null, camera: Camera, time: number): void {
+		if (filter?.effects?.length) {
+			this.#photoParticles ??= this.#createPhotoParticles();
+		}
+		this.#photoParticles?.set(filter, camera, time);
+	}
+
+	/** @returns whether the selected photo look needs animation frames */
+	get photoEffectsActive(): boolean {
+		return this.#photoParticles?.active ?? false;
 	}
 
 	/** @returns bytes of the post chain's render targets */
@@ -257,7 +295,7 @@ export class PostProcess {
 		this.#lensFlares.resize({ scene, composited });
 		this.#bloom.resize({ histories, outputWidth, outputHeight });
 		this.#tonemap.resize({ histories, bloom: this.#bloom.result });
-		this.#sized = { version: scene.version, historyViews };
+		this.#sized = { version: scene.version, historyViews, composited, depth: scene.depth };
 		return { resized: true, historyViews };
 	}
 
@@ -272,6 +310,7 @@ export class PostProcess {
 		encoder: GPUCommandEncoder,
 		input: {
 			swapchain: GPUTextureView;
+			time: number;
 			camera: Camera;
 			width: number;
 			height: number;
@@ -288,6 +327,14 @@ export class PostProcess {
 			return;
 		}
 		if (settings.debugView === 'lit') {
+			this.#photoParticles?.encode(encoder, {
+				time: input.time,
+				target: sized.composited,
+				depth: sized.depth,
+				camera,
+				aspect: width / height,
+				exposure: postExposure(settings, this.#autoExposure),
+			});
 			this.#lightShafts.encode(encoder, { camera, aspect: width / height, look: environment.lightShaft });
 			// the game draws the flare after the shafts, which don't see it
 			this.#lensFlares.encode(encoder, { camera, width, height });
@@ -308,6 +355,7 @@ export class PostProcess {
 
 	/** frees the post chain's GPU resources */
 	destroy(): void {
+		this.#photoParticles?.destroy();
 		this.#bloom.destroy();
 		this.#autoExposure.destroy();
 		this.#taa.destroy();

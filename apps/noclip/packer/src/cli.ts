@@ -6,6 +6,7 @@ import { run } from '@optique/run';
 
 import { auditParser } from './cli/commands/audit/parser.ts';
 import { dataParser } from './cli/commands/data/parser.ts';
+import { filtersParser } from './cli/commands/filters/parser.ts';
 import { inspectParser } from './cli/commands/inspect/parser.ts';
 import { packParser } from './cli/commands/pack/parser.ts';
 import { publishParser } from './cli/commands/publish/parser.ts';
@@ -27,6 +28,7 @@ const rootParser = or(
 	command('data', dataParser, {
 		brief: message`inspect level scripts and interactive view-state pose data`,
 	}),
+	command('filters', filtersParser, { brief: message`export the install's photography filters` }),
 	command('inspect', inspectParser, {
 		brief: message`inspect a prefab, material, or water config as the packer compiles it`,
 		footer: message`<object> is <bundle> [--path-id N] [--name re], an asset path, a unique filename/basename, or a path hash. omitting --path-id picks the unique matching object in the bundle.`,
@@ -58,6 +60,11 @@ const parsed = run(rootParser, {
 
 try {
 	switch (parsed.command) {
+		case 'filters': {
+			const { runFilters } = await import('./cli/commands/filters/run.ts');
+			await runFilters(parsed);
+			break;
+		}
 		case 'pack': {
 			const { runPack } = await import('./cli/commands/pack/run.ts');
 			await runPack(parsed);

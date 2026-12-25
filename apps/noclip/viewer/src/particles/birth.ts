@@ -192,6 +192,7 @@ export interface BirthState {
 	sizeY: number;
 	sizeZ: number;
 	speed: number;
+	noiseStrength: number;
 	gravity: number;
 	modifier: number;
 	modifierR: number;
@@ -250,6 +251,7 @@ export const emptyBirth = (): BirthState => ({
 	sizeY: 1,
 	sizeZ: 1,
 	speed: 0,
+	noiseStrength: 0,
 	gravity: 0,
 	modifier: 1,
 	modifierR: 0,

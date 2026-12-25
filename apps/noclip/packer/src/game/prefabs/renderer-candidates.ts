@@ -424,6 +424,7 @@ const collectParticles: NodeStep = async (walk, node, state) => {
 				matrix: emitter,
 				mesh,
 				particles: { ...read.info, pivot, mesh: i },
+				particleSource: system.ref,
 				unsupported: null,
 				ownSize: false,
 				billboard: null,

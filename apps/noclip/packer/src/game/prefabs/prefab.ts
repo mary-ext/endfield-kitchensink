@@ -116,6 +116,8 @@ export interface PrefabRenderer {
 	lodGroup?: { center: [number, number, number]; size: number } | null;
 	/** enabled ParticleSystem modules not simulated by the viewer, omitted when empty */
 	droppedModules?: string[];
+	/** source system of a played emitter, for consumers that can handle additional modules */
+	particleSource?: ObjectRef;
 }
 
 /** a span of screen-relative heights (Unity's LODGroup metric) a LODGroup shows a renderer at */
@@ -238,6 +240,7 @@ const IDENTITY = trsMatrix([0, 0, 0], [0, 0, 0, 1], [1, 1, 1]);
  *   distance ({@link PrefabRenderer.distances}); `proxy`, for a dynamic scene's effect row, the root's table
  *   by its LOD proxy's level ({@link PrefabRenderer.proxyLevels}) and the others never; `none`, for a dynamic
  *   scene's model row, whose nested `EffectSetting`s are never driven
+ * @param options.includeParticleSource keep live system refs for callers that read extra particle modules
  * @returns enabled mesh renderers relative to the prefab root; the caller supplies the root placement. those
  *   under GameObjects switched off as saved are stand-ins ({@link PrefabRenderer.unsupported}); those the
  *   pose or lock switches off are left out
@@ -252,6 +255,7 @@ export const readPrefabRenderers = async (
 		decalCube: ObjectRef | null;
 		locked: boolean;
 		effectLod: EffectLodSource;
+		includeParticleSource?: boolean;
 	},
 ): Promise<PrefabRenderer[]> => {
 	const { viewPose, particleQuad, decalCube, locked, effectLod } = options;
@@ -268,6 +272,9 @@ export const readPrefabRenderers = async (
 	for (const candidate of walk.candidates) {
 		const renderer = await assembleRenderer(walk, candidate, frames);
 		if (renderer !== null) {
+			if (options.includeParticleSource && candidate.particleSource) {
+				renderer.particleSource = candidate.particleSource;
+			}
 			result.push(renderer);
 		}
 	}
